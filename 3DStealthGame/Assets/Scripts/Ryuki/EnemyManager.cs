@@ -425,7 +425,10 @@ public class EnemyManager : MonoBehaviour
 
                 lastSoundPosition = targetPlayer.position;
                 currentTime = 0; // タイマーリセット
-                enemyState = EnemyState.LookSoundPoint; // 音を確認するステートへ
+                if(enemyState != EnemyState.FocusCore)
+                {
+                    enemyState = EnemyState.LookSoundPoint; // 音を確認するステートへ
+                }
                 
                 return;
             }
@@ -622,9 +625,11 @@ public class EnemyManager : MonoBehaviour
         isStopMove = false;
 
         // 最後に聞こえた音の地点に視点を向ける
-        enemyState = EnemyState.LookSoundPoint;
+        if (enemyState != EnemyState.FocusCore)
+        {
+            enemyState = EnemyState.LookSoundPoint;
+        }
     }
-
     public void ResetRespawnFlag()
     {
 		SoundManager.Instance?.PlayLostSight();
@@ -723,7 +728,7 @@ public class EnemyManager : MonoBehaviour
     void HandleSound(Vector3 soundPosition, float volume)
     {
         // すでにプレイヤーが目視で追従しているなら、遠くの音には気を取られない
-        if (enemyState == EnemyState.FocusCore || (enemyState == EnemyState.FocusPlayer && isFoundPlayer)) return; 
+        if (enemyState == EnemyState.FocusCore || (enemyState == EnemyState.FocusPlayer && isFoundPlayer)) return;
 
         // 音が聞こえる範囲内かどうかを計算
         float distanceToSound = Vector3.Distance(transform.position, soundPosition);
@@ -762,8 +767,10 @@ public class EnemyManager : MonoBehaviour
                 reactionText.gameObject.SetActive(true); // ビックリマーク表示
                 isReaction = true;
             }
-            
-            enemyState = EnemyState.LookSoundPoint;
+            if (enemyState != EnemyState.FocusCore)
+            {
+                enemyState = EnemyState.LookSoundPoint;
+            }
         }
     }
 
@@ -787,6 +794,13 @@ public class EnemyManager : MonoBehaviour
     /// </summary>
     void LookSoundPoint()
     {
+        // 音確認ステートに入ったら、巡回ポイントへの移動（NavMeshAgent）を完全に一時停止する
+        if (agent != null && agent.isOnNavMesh && !agent.isStopped)
+        {
+            agent.isStopped = true;
+            agent.ResetPath();
+        }
+
         Vector3 direction = lastSoundPosition - transform.position;
 
         direction.y = 0;
@@ -799,7 +813,7 @@ public class EnemyManager : MonoBehaviour
         // 向き終わったか判定
         float angle = Quaternion.Angle(transform.rotation, lookRotation);
 
-        if (angle < 3f)
+        if (angle < 2f)
         {
             // 少し待ってから巡回へ戻す
             currentTime += Time.deltaTime;
@@ -811,6 +825,12 @@ public class EnemyManager : MonoBehaviour
                 currentTime = 0;
                 reactionText.gameObject.SetActive(false); // ビックリマーク非表示
                 enemyState = EnemyState.Patrol;
+
+                // 巡回復帰時に移動を再開できるようにする
+                if (agent != null && agent.isOnNavMesh)
+                {
+                    agent.isStopped = false;
+                }
             }
         }
     }
