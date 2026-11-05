@@ -17,6 +17,7 @@ public sealed class CoopGameSession : MonoBehaviour
     public bool IsHost => network != null && network.IsHostPlayer();
     public CoopChain Chain { get; private set; }
     private WebSocketClient network;
+    private NativeCoreNetwork nativeCores;
     private readonly Dictionary<string, CoopCore> cores = new Dictionary<string, CoopCore>();
     private readonly Dictionary<string, ElementalGimmick> gimmicks = new Dictionary<string, ElementalGimmick>();
     private readonly Dictionary<string, CoopPlayerStateController> players = new Dictionary<string, CoopPlayerStateController>();
@@ -48,6 +49,7 @@ public sealed class CoopGameSession : MonoBehaviour
         if (Instance != null) { Destroy(gameObject); return; }
         Instance = this; startedAt = Time.time;
         network = FindObjectOfType<WebSocketClient>();
+        nativeCores = new NativeCoreNetwork(this, network);
         Chain = GetComponent<CoopChain>();
         if (Chain == null) Chain = gameObject.AddComponent<CoopChain>();
     }
@@ -76,7 +78,21 @@ public sealed class CoopGameSession : MonoBehaviour
             attackConditions.Add(condition.Key, condition);
         }
         zones = FindObjectsOfType<CoopReturnZone>();
+        nativeCores.Initialize();
         //if (cores.Count == 0) Debug.LogError("コアがない");
+    }
+    public bool NativeCoreInputConsumed => nativeCores != null && nativeCores.InputConsumedThisFrame;
+    public void RequestNativeCoreInteract(PlayerCoreCarrier carrier)
+    {
+        if (nativeCores != null) nativeCores.RequestInteract(carrier);
+    }
+    public void ReleaseNativeCoresForPlayer(string id)
+    {
+        if (nativeCores != null) nativeCores.BeforePlayerRemoved(id);
+    }
+    private void LateUpdate()
+    {
+        if (nativeCores != null) nativeCores.LateTick();
     }
     public static string Key(string prefix, Vector3 position)
     { return prefix + ":" + Mathf.RoundToInt(position.x * 100f) + ":" + Mathf.RoundToInt(position.y * 100f) + ":" + Mathf.RoundToInt(position.z * 100f); }
@@ -123,6 +139,7 @@ public sealed class CoopGameSession : MonoBehaviour
         }
         if (IsHost) Ready = !string.IsNullOrEmpty(sessionId);
         else if (Time.time - lastSnapshot > 2f) Ready = false;
+        if (nativeCores != null) nativeCores.Tick();
         if (!IsHost || !Ready) return;
         foreach (CoopCore core in cores.Values)
         {
@@ -141,6 +158,7 @@ public sealed class CoopGameSession : MonoBehaviour
             recentImpacts.RemoveAll(impact => impact.expiresAt < Time.time);
             network.SendCoop(new CoopState {
                 session_id = sessionId, sequence = ++sequence, cleared = Cleared,
+                native_core_protocol = 1, native_cores = nativeCores.Capture(),
                 impacts = recentImpacts.ToArray(),
                 cores = cores.Values.Select(c => c.Capture()).ToArray(),
                 attackConditions = attackConditions.Values.Where(c => c != null).Select(c => c.Capture()).ToArray(),
@@ -222,6 +240,7 @@ public sealed class CoopGameSession : MonoBehaviour
         CoopState state = JsonUtility.FromJson<CoopState>(json);
         if (state.session_id != network.CoopSessionId || state.sequence <= appliedSequence) return;
         appliedSequence = state.sequence; lastSnapshot = Time.time; Ready = true;
+        nativeCores.Receive(state.native_core_protocol, state.native_cores);
         ApplyImpacts(state.impacts);
         // Enemy state is handled by the existing WebSocket enemy synchronization.
         if (state.attackConditions != null) foreach (var c in state.attackConditions)
@@ -236,6 +255,11 @@ public sealed class CoopGameSession : MonoBehaviour
         if (!IsHost || !Ready || Cleared || request.session_id != sessionId || !players.TryGetValue(request.sender_id ?? "", out var player) || player == null) return;
         PlayerController controller = player.GetComponent<PlayerController>();
         if (player.IsStunned || controller.IsFading || controller.isAction || controller.isPlayerMoveStop) return;
+        if (request.native_core)
+        {
+            if (nativeCores.Handle(request, player)) nextSnapshot = 0f;
+            return;
+        }
         if (request.op == "shoot")
         {
             if (player.AttackBlocked || (fireTimes.TryGetValue(player.PlayerId, out float next) && Time.time < next)) return;

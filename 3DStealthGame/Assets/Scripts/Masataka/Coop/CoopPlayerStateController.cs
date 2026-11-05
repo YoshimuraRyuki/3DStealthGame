@@ -8,7 +8,8 @@ public sealed class CoopPlayerStateController : MonoBehaviour
     public AttackElement Element => CompareTag("Player2") ? AttackElement.Water : AttackElement.Fire;
     public bool IsStunned => Time.time < stunUntil;
     public bool IsImmune => Time.time < immuneUntil;
-    public bool IsCarrying => CoopGameSession.Instance != null && CoopGameSession.Instance.PlayerCore(PlayerId) != null;
+    public bool IsCarrying => (GetComponent<PlayerCoreCarrier>() != null && GetComponent<PlayerCoreCarrier>().HasCore) ||
+        (CoopGameSession.Instance != null && CoopGameSession.Instance.PlayerCore(PlayerId) != null);
     public bool AttackBlocked => IsStunned || IsCarrying || (player != null && player.IsDashing) || (CoopGameSession.Instance != null && CoopGameSession.Instance.Cleared);
     public float StunRemaining => Mathf.Max(0f, stunUntil - Time.time);
     public float ImmuneRemaining => Mathf.Max(0f, immuneUntil - Time.time);
@@ -41,6 +42,8 @@ public sealed class CoopPlayerStateController : MonoBehaviour
     }
     private void Update()
     {
+        // 新しい運搬コンポーネントはPlayerInputのInteractを使う。旧E/□入力と二重に処理しない。
+        if (GetComponent<PlayerCoreCarrier>() != null) return;
         if (player == null || !player.isLocalPlayer || input == null || Time.time < nextUse) return;
         bool pressed = false;
         foreach (var device in input.devices)

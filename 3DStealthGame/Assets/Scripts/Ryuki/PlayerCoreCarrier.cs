@@ -33,6 +33,30 @@ public class PlayerCoreCarrier : MonoBehaviour
     private float pickupCooldownTimer = 0f;
     public bool HasCore => currentHeldCore != null;
 
+    // ネットワーク側が既存の運搬設定・所持状態を参照するための入口。
+    public Core NetworkHeldCore => currentHeldCore;
+    public Transform NetworkHoldPoint => holdPoint != null ? holdPoint : transform;
+    public float NetworkInteractRadius => Mathf.Max(0f, interactRadius);
+    public LayerMask NetworkCoreLayer => coreLayer;
+    public bool NetworkCanInteract => pickupCooldownTimer <= 0f;
+
+    public void ApplyNetworkCore(Core core)
+    {
+        if (currentHeldCore == core) return;
+        if (currentHeldCore != null)
+        {
+            RestoreOriginalSpeed();
+            SetCombatActive(true);
+        }
+        currentHeldCore = core;
+        if (currentHeldCore != null)
+        {
+            ApplySpeedPenalty();
+            SetCombatActive(false);
+        }
+    }
+
+
     #endregion
 
     #region インプットアクション処理
@@ -52,6 +76,9 @@ public class PlayerCoreCarrier : MonoBehaviour
         // 移動停止中・スタン中などの場合は操作をキャンセル
         if (playerController != null && playerController.isPlayerMoveStop) return;
         if (coopState != null && coopState.IsStunned) return;
+
+        // 協力モードではローカルで取得せず、ホストに要求する。
+        if (NativeCoreNetwork.TryRouteInteract(this)) return;
 
         if (currentHeldCore != null)
         {

@@ -98,6 +98,7 @@
     <Compile Include="Assets\Scripts\Masataka\UI\TutorialManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\QuickChatManager.cs" />
     <Compile Include="Assets\Scripts\Ryuki\Core.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Coop\NativeCoreNetwork.cs" />
     <Compile Include="Assets\Scripts\Masataka\Camera\PlayerCamera.cs" />
     <Compile Include="Assets\Scripts\Ryuki\PlayerCoreCarrier.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\AttackTargetCondition.cs" />
@@ -118,6 +119,7 @@
     <Compile Include="Assets\Scripts\Masataka\Managers\PlayMetrics.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\EnergyProjectile.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\SoundManager.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.NativeCore.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\EnemyHealth.cs" />
     <Compile Include="Assets\Scripts\Ryuki\EnemyManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\GameUIVisibilityController.cs" />
