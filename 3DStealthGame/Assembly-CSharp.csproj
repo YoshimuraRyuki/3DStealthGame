@@ -75,6 +75,7 @@
     <Compile Include="Assets\Scripts\Masataka\Core\CoreCarryController.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopProjectile.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopGameSession.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Player\KnightSwordPrototype.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopChain.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\IDamageable.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\RoomMemberPanel.cs" />
@@ -111,6 +112,7 @@
     <Compile Include="Assets\Scripts\Ryuki\WallCollision.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\StaminaGaugeUI.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Lobby.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadLegacyVisualBridge.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\NameInputManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Sending.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\MissionManager.cs" />
@@ -120,6 +122,7 @@
     <Compile Include="Assets\Scripts\Masataka\Player\EnergyProjectile.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\SoundManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.NativeCore.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadVisual.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\EnemyHealth.cs" />
     <Compile Include="Assets\Scripts\Ryuki\EnemyManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\GameUIVisibilityController.cs" />
@@ -156,6 +159,7 @@
     <None Include="Assets\TextMesh Pro\Shaders\TMPro_Surface.cginc" />
     <None Include="Assets\Resources\Materials\Maasataka\ItemOutline.shader" />
     <None Include="Assets\TextMesh Pro\Resources\LineBreaking Following Characters.txt" />
+    <None Include="Assets\Resources\Masataka\Thread\ThreadVisual.shader" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile Masking.shader" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF Overlay.shader" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_Bitmap-Mobile.shader" />
