@@ -20,15 +20,17 @@ public class MapEditorWindow : EditorWindow
         Player1 = 6,         // プレイヤー1
         Player2 = 7,         // プレイヤー2
         Core = 8,            // コア
+        LaserVertical = 9,   // 縦レーザー
+        LaserHorizontal = 10 // 横レーザー
     }
 
     #endregion
 
     #region マップデータ
 
-    int rows = 100;                                     // 縦100マス
-    int cols = 50;                                      // 横50マス
-    string[,] mapData;                                  // マップデータを保持する2次元配列
+    int rows = 53;                                     // 縦100マス
+    int cols = 50;                                     // 横50マス
+    string[,] mapData;                                 // マップデータを保持する2次元配列
     string csvFilePath = "Assets/Resources/map.csv";   // CSVファイルの保存パス
     #endregion
 
@@ -54,11 +56,20 @@ public class MapEditorWindow : EditorWindow
 
     void OnEnable()
     {
-        ResetMap();
+        if (File.Exists(csvFilePath))
+        {
+            LoadFromCSV();
+        }
+        else
+        {
+            ResetMap();
+        }
     }
 
     void ResetMap()
     {
+        rows = 53;
+        cols = 50;
         mapData = new string[rows, cols];
         for (int r = 0; r < rows; r++)
         {
@@ -227,6 +238,14 @@ public class MapEditorWindow : EditorWindow
                 {
                     GUI.Label(drawRect, data[1], targetStyle);
                 }
+                else if (typeStr == "9")
+                {
+                    GUI.Label(drawRect, "縦", targetStyle);
+                }
+                else if (typeStr == "10")
+                {
+                    GUI.Label(drawRect, "横", targetStyle);
+                }
             }
         }
 
@@ -261,6 +280,8 @@ public class MapEditorWindow : EditorWindow
             case "6": return new Color(0.2f, 0.6f, 1.0f, 1.0f);     // 6: プレイヤー1 (青)
             case "7": return new Color(0.2f, 0.9f, 0.3f, 1.0f);     // 7: プレイヤー2 (緑)
             case "8": return new Color(0.9f, 0.8f, 0.2f, 1.0f);     // 8: コア (黄色)
+            case "9": return new Color(1.0f, 0.2f, 0.6f, 1.0f);  // 8: コア (黄色)
+            case "10": return new Color(1.0f, 0.2f, 0.6f, 1.0f);     // 8: コア (黄色)
             default: return Color.white;
         }
     }
@@ -291,17 +312,37 @@ public class MapEditorWindow : EditorWindow
             return;
         }
 
-        string[] lines = File.ReadAllLines(csvFilePath);
-        rows = lines.Length;
+        string[] rawLines = File.ReadAllLines(csvFilePath);
+        List<string> lines = new List<string>();
+
+        // 空行を除外
+        foreach (var line in rawLines)
+        {
+            if (!string.IsNullOrWhiteSpace(line))
+            {
+                lines.Add(line.Trim());
+            }
+        }
+
+        if (lines.Count == 0) return;
+
+        // 読み込んだCSVのサイズを反映
+        rows = lines.Count;
         cols = lines[0].Split(',').Length;
         mapData = new string[rows, cols];
-
         for (int r = 0; r < rows; r++)
         {
             string[] values = lines[r].Split(',');
             for (int c = 0; c < cols; c++)
             {
-                mapData[r, c] = values[c];
+                if (c < values.Length)
+                {
+                    mapData[r, c] = values[c].Trim();
+                }
+                else
+                {
+                    mapData[r, c] = "0";
+                }
             }
         }
         Repaint();
