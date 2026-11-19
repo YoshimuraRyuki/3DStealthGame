@@ -70,6 +70,35 @@ public class EnemyManager : MonoBehaviour
 
     #endregion
 
+    #region 待機中視点振り向き
+
+    [Header("待機中の首振り設定")]
+    [Tooltip("首を振る左右の角度（度）")]
+    public float lookAroundAngle = 45f;
+    [Tooltip("首を振る速度")]
+    public float lookAroundSpeed = 120f;
+    [Tooltip("各向きで一時停止する時間（秒）")]
+    public float lookPauseDuration = 0.3f;
+    
+    // 首振りの状態定義（正面復帰を削除）
+    private enum LookAroundState
+    {
+        Idle,
+        TurnLeft,
+        PauseLeft,
+        TurnRight,
+        PauseRight,
+        Finished
+    }
+
+    private LookAroundState lookState = LookAroundState.Idle;
+    private Quaternion baseWaitRotation;    // 到着時の正面の向き
+    private Quaternion leftWaitRotation;    // 左を向く角度
+    private Quaternion rightWaitRotation;   // 右を向く角度
+    private float lookPauseTimer = 0f;
+    
+    #endregion
+
     #region 視界検知
 
     Transform targetPlayer; // プレイヤー検知
@@ -89,6 +118,10 @@ public class EnemyManager : MonoBehaviour
     private Transform _alertTarget; // 警戒度を上げたプレイヤー
     [Header("貫通例キャスト"), SerializeField]
     private LayerMask visionMask;
+
+    [Header("リスポーン後の感知無効時間（秒）")]
+    public float respawnInvincibleDuration = 3f;
+    private float _invincibleTimer = 0f;
 
     #endregion
 
@@ -297,9 +330,16 @@ public class EnemyManager : MonoBehaviour
         // 近づいたら切り替え
         if (Vector3.Distance(transform.position, targetPoint.transform.position) < 0.1f)
         {
-            isStopMove = true;
+            if (!isStopMove)
+            {
+                // 到着した瞬間にフラグと首振り状態を初期化
+                isStopMove = true;
+                lookState = LookAroundState.Idle;
+            }
             currentTime += Time.deltaTime; // 目的の位置に着いたら少し止める
-            //SearchPlayer();                // 止まっている間視点を動かす
+
+            // 左右に視点を振る処理
+            LookAroundTwice();
 
             if (agent != null && agent.isOnNavMesh)
             {
@@ -313,6 +353,7 @@ public class EnemyManager : MonoBehaviour
                 targetPoint = GetNextPoint();
                 currentTime = 0;
                 isStopMove = false;
+                lookState = LookAroundState.Idle;
             }
         }
     }
@@ -373,6 +414,65 @@ public class EnemyManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// ポイント待機中に左右へ2回（往復）首を振る処理
+    /// </summary>
+    void LookAroundTwice()
+    {
+        switch (lookState)
+        {
+            case LookAroundState.Idle:
+                // 到着時の基準角度と左右の回転目標を計算
+                baseWaitRotation = transform.rotation;
+                leftWaitRotation = baseWaitRotation * Quaternion.Euler(0, -lookAroundAngle, 0);
+                rightWaitRotation = baseWaitRotation * Quaternion.Euler(0, lookAroundAngle, 0);
+                lookState = LookAroundState.TurnLeft;
+                break;
+
+            case LookAroundState.TurnLeft:
+                // 左を向く
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, leftWaitRotation, lookAroundSpeed * Time.deltaTime);
+                if (Quaternion.Angle(transform.rotation, leftWaitRotation) < 0.5f)
+                {
+                    lookPauseTimer = lookPauseDuration;
+                    lookState = LookAroundState.PauseLeft;
+                }
+                break;
+
+            case LookAroundState.PauseLeft:
+                // 左を向いたまま一時停止
+                lookPauseTimer -= Time.deltaTime;
+                if (lookPauseTimer <= 0f)
+                {
+                    lookState = LookAroundState.TurnRight;
+                }
+                break;
+
+            case LookAroundState.TurnRight:
+                // 右へ向く
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, rightWaitRotation, lookAroundSpeed * Time.deltaTime);
+                if (Quaternion.Angle(transform.rotation, rightWaitRotation) < 0.5f)
+                {
+                    lookPauseTimer = lookPauseDuration;
+                    lookState = LookAroundState.PauseRight;
+                }
+                break;
+
+            case LookAroundState.PauseRight:
+                // 右を向いたまま一時停止し、終わったらそのまま完了状態へ
+                lookPauseTimer -= Time.deltaTime;
+                if (lookPauseTimer <= 0f)
+                {
+                    lookState = LookAroundState.Finished;
+                }
+                break;
+
+            case LookAroundState.Finished:
+                // 首振り完了（次の巡回ポイントへ移動開始するまでその向きを維持）
+                break;
+        }
+    }
+
     #endregion
 
     #region プレイヤー発見処理
@@ -390,8 +490,8 @@ public class EnemyManager : MonoBehaviour
         }
 
         // 両方のプレイヤーを確認して近い方をターゲットに
-        GameObject p1 = GameObject.FindWithTag("Player1");
-        GameObject p2 = GameObject.FindWithTag("Player2");
+        GameObject p1 = GameObject.FindWithTag("Player");
+        GameObject p2 = GameObject.FindWithTag("Player");
 
         if (enemyState == EnemyState.FocusPlayer && isFoundPlayer && targetPlayer != null)
         {
@@ -486,6 +586,8 @@ public class EnemyManager : MonoBehaviour
     bool CheckSinglePlayerVision(Transform playerTransform)
     {
         if (playerTransform == null) return false;
+
+        if (_invincibleTimer > 0) return false;
 
         Vector3 dirToTarget = (playerTransform.position - transform.position).normalized;
         float dstToTarget = Vector3.Distance(transform.position, playerTransform.position);
@@ -599,12 +701,16 @@ public class EnemyManager : MonoBehaviour
                     pc.Respawn();
                     currentAlertCount = alertCount;
                     _isRespawning = false;
+                    _invincibleTimer = respawnInvincibleDuration;
+                    ResetPatrolState(); // 発見状態を解除して巡回へ戻す
                 }
                 else
                 {
                     if (wsClient != null) wsClient.SendRemoteRespawn();
                     currentAlertCount = alertCount; // 警戒度リセット
                     _isRespawning = false; // ここでリセット
+                    _invincibleTimer = respawnInvincibleDuration;
+                    ResetPatrolState();
                 }
             }
         }
@@ -727,6 +833,8 @@ public class EnemyManager : MonoBehaviour
     /// <param name="volume"></param>
     void HandleSound(Vector3 soundPosition, float volume)
     {
+        if (_invincibleTimer > 0) return;
+
         // すでにプレイヤーが目視で追従しているなら、遠くの音には気を取られない
         if (enemyState == EnemyState.FocusCore || (enemyState == EnemyState.FocusPlayer && isFoundPlayer)) return;
 
@@ -1283,6 +1391,11 @@ public class EnemyManager : MonoBehaviour
     {
         UpdateDebugTimer();                         // 音検知デバック
         TextUpdate();                               // テキストを画面の方向に向ける処理(サーバ連携してないので今後実装予定)
+
+        if (_invincibleTimer > 0)
+        {
+            _invincibleTimer -= Time.deltaTime;
+        }
 
         // 澤田作：サーバ関連Update
         if (isRemoteControlled) return;

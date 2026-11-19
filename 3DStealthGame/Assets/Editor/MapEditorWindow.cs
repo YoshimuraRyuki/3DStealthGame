@@ -20,6 +20,8 @@ public class MapEditorWindow : EditorWindow
         Player1 = 6,         // プレイヤー1
         Player2 = 7,         // プレイヤー2
         Core = 8,            // コア
+        LaserVertical = 9,   // 縦レーザー
+        LaserHorizontal = 10 // 横レーザー
     }
 
     #endregion
@@ -27,8 +29,8 @@ public class MapEditorWindow : EditorWindow
     #region マップデータ
 
     int rows = 53;                                     // 縦100マス
-    int cols = 50;                                      // 横50マス
-    string[,] mapData;                                  // マップデータを保持する2次元配列
+    int cols = 50;                                     // 横50マス
+    string[,] mapData;                                 // マップデータを保持する2次元配列
     string csvFilePath = "Assets/Resources/map.csv";   // CSVファイルの保存パス
     #endregion
 
@@ -236,6 +238,14 @@ public class MapEditorWindow : EditorWindow
                 {
                     GUI.Label(drawRect, data[1], targetStyle);
                 }
+                else if (typeStr == "9")
+                {
+                    GUI.Label(drawRect, "縦", targetStyle);
+                }
+                else if (typeStr == "10")
+                {
+                    GUI.Label(drawRect, "横", targetStyle);
+                }
             }
         }
 
@@ -270,6 +280,8 @@ public class MapEditorWindow : EditorWindow
             case "6": return new Color(0.2f, 0.6f, 1.0f, 1.0f);     // 6: プレイヤー1 (青)
             case "7": return new Color(0.2f, 0.9f, 0.3f, 1.0f);     // 7: プレイヤー2 (緑)
             case "8": return new Color(0.9f, 0.8f, 0.2f, 1.0f);     // 8: コア (黄色)
+            case "9": return new Color(1.0f, 0.2f, 0.6f, 1.0f);  // 8: コア (黄色)
+            case "10": return new Color(1.0f, 0.2f, 0.6f, 1.0f);     // 8: コア (黄色)
             default: return Color.white;
         }
     }
