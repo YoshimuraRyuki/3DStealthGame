@@ -249,6 +249,7 @@ public partial class WebSocketClient
 		var msg = JsonUtility.FromJson<PlayerLeftMessage>(json);
 		if (playerObjects.ContainsKey(msg.id))
 		{
+            CoopGameSession.Instance?.ReleaseNativeCoresForPlayer(msg.id);
 			Destroy(playerObjects[msg.id]);
 			playerObjects.Remove(msg.id);
 		}

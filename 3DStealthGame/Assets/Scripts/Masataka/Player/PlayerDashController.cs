@@ -49,6 +49,8 @@ public sealed class PlayerDashController : MonoBehaviour
 
     public bool TryStartDash()
     {
+        // InteractとDashが同じPadボタンでも、コアを置いた直後にダッシュしない。
+        if (CoopGameSession.Instance != null && CoopGameSession.Instance.NativeCoreInputConsumed) return false;
         if (Time.timeScale <= 0f || IsDashing || Time.time < nextDashAt || MovementBlocked() || player.IsShotLocked) return false;
         Vector3 move = player.GetMoveDirection();
         move.y = 0f;

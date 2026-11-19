@@ -7,6 +7,7 @@ public enum AttackElement { Fire = 0, Water = 1 }
 {
     public string type = "coop_request", session_id, sender_id, op, target;
     public Vector3 direction;
+    public bool native_core;
 }
 [Serializable] public sealed class CoopShot
 {
@@ -20,6 +21,8 @@ public enum AttackElement { Fire = 0, Water = 1 }
     public string type = "coop_state", session_id;
     public int sequence;
     public bool cleared;
+    public int native_core_protocol;
+    public NativeCoreState[] native_cores;
     public CoopImpact[] impacts;
     public CoopCoreState[] cores;
     public CoopPlayerState[] players;
@@ -52,4 +55,13 @@ public enum AttackElement { Fire = 0, Water = 1 }
     public int id, element, kind;
     public Vector3 position, normal;
     [NonSerialized] public float expiresAt;
+}
+
+[Serializable] public sealed class NativeCoreState
+{
+    public string key, owner = "", enemy = "";
+    public int mode; // 0: ground, 1: player, 2: enemy
+    public bool active;
+    public Vector3 position;
+    public Quaternion rotation;
 }

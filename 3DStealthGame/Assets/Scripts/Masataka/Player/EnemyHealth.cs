@@ -120,12 +120,10 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable
 
     private void OnDefeated()
     {
-        // 竜希作:コアドロップ処理
-        GameObject coreObj = GameObject.FindGameObjectWithTag("Core");
-        if (coreObj == null) return;
-        Core core = coreObj.GetComponent<Core>();
-        if (core == null) return;
-        core.ResetCore();
+        // 倒した敵が持つコアだけを解放する。他の敵やプレイヤーのコアには触れない。
+        GameObject root = EnemyObject();
+        foreach (Core core in root.GetComponentsInChildren<Core>(true))
+            if (core != null && core.carrier == root.transform) core.ResetCore();
 
         // HP0のまま見た目とAIだけ残って動く状態にしない。
         Debug.Log($"[EnemyHealth] {name}を倒しました");
