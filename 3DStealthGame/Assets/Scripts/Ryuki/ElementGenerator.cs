@@ -340,33 +340,18 @@ public class ElementGenerator : MonoBehaviour
 
         for (int y = 0; y < height; y++)
         {
-            int startX = -1;
-
             for (int x = 0; x < width; x++)
             {
                 string cell = map[x, y];
                 string type = string.IsNullOrEmpty(cell) ? "0" : cell.Split('_')[0].Trim();
 
-                // 穴以外のマスには床を敷く
-                bool hasFloor = (type != "11");
-
-                if (hasFloor)
+                // 穴（11）以外のマスには床を1マスずつ敷く
+                if (type != "11")
                 {
-                    if (startX == -1) startX = x;
+                    GameObject floor = Instantiate(floorPrefab, floorParent.transform);
+                    floor.transform.localScale = Vector3.one;
+                    floor.transform.position = new Vector3(x, -0.5f, y);
                 }
-                else
-                {
-                    if (startX != -1)
-                    {
-                        CreateFloorBlock(startX, x - 1, y, floorParent.transform);
-                        startX = -1;
-                    }
-                }
-            }
-
-            if (startX != -1)
-            {
-                CreateFloorBlock(startX, width - 1, y, floorParent.transform);
             }
         }
     }
