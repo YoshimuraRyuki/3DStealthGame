@@ -3,7 +3,7 @@
   "WorkspaceRootPath": "C:\\Users\\ydauser01\\Documents\\_git\\3DStealthGame\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{CB22E640-4FCD-8608-928F-3751E686A4DB}|Assembly-CSharp-Editor.csproj|C:\\Users\\ydauser01\\Documents\\_git\\3DStealthGame\\assets\\editor\\mapeditorwindow.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "AbsoluteMoniker": "D:0:0:{CB22E640-4FCD-8608-928F-3751E686A4DB}|Assembly-CSharp-Editor.csproj|c:\\users\\ydauser01\\documents\\_git\\3dstealthgame\\assets\\editor\\mapeditorwindow.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{CB22E640-4FCD-8608-928F-3751E686A4DB}|Assembly-CSharp-Editor.csproj|solutionrelative:assets\\editor\\mapeditorwindow.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
@@ -27,7 +27,7 @@
       "RelativeMoniker": "D:0:0:{13877ECB-6668-25CE-BED5-787445A90D88}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\ryuki\\playercorecarrier.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{13877ECB-6668-25CE-BED5-787445A90D88}|Assembly-CSharp.csproj|c:\\users\\ydauser01\\documents\\_git\\3dstealthgame\\assets\\scripts\\masataka\\player\\knightswordprototype.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "AbsoluteMoniker": "D:0:0:{13877ECB-6668-25CE-BED5-787445A90D88}|Assembly-CSharp.csproj|C:\\Users\\ydauser01\\Documents\\_git\\3DStealthGame\\assets\\scripts\\masataka\\player\\knightswordprototype.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{13877ECB-6668-25CE-BED5-787445A90D88}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\masataka\\player\\knightswordprototype.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
@@ -158,8 +158,7 @@
               "ViewState": "AgIAADoBAAAAAAAAAAAAAO0BAAA5AAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-04-24T01:49:10.414Z",
-              "IsPinned": true,
-              "EditorCaption": ""
+              "IsPinned": true
             },
             {
               "$type": "Document",
@@ -172,8 +171,7 @@
               "ViewState": "AgIAAF4BAAAAAAAAAAAQwJYBAAApAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-04-16T05:07:42.565Z",
-              "IsPinned": true,
-              "EditorCaption": ""
+              "IsPinned": true
             },
             {
               "$type": "Document",
@@ -183,7 +181,7 @@
               "RelativeDocumentMoniker": "Assets\\Editor\\MapEditorWindow.cs",
               "ToolTip": "C:\\Users\\ydauser01\\Documents\\_git\\3DStealthGame\\Assets\\Editor\\MapEditorWindow.cs",
               "RelativeToolTip": "Assets\\Editor\\MapEditorWindow.cs",
-              "ViewState": "AgIAAAgBAAAAAAAAAAAAABYBAAA/AAAAAAAAAA==",
+              "ViewState": "AgIAABYBAAAAAAAAAAAAACUBAAAmAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-06-25T05:50:14.254Z",
               "IsPinned": true,
@@ -203,6 +201,19 @@
             },
             {
               "$type": "Document",
+              "DocumentIndex": 33,
+              "Title": "CoreCarrySetupEditor.cs",
+              "DocumentMoniker": "C:\\Users\\ydauser01\\Documents\\_git\\3DStealthGame\\Assets\\Editor\\CoreCarrySetupEditor.cs",
+              "RelativeDocumentMoniker": "Assets\\Editor\\CoreCarrySetupEditor.cs",
+              "ToolTip": "C:\\Users\\ydauser01\\Documents\\_git\\3DStealthGame\\Assets\\Editor\\CoreCarrySetupEditor.cs",
+              "RelativeToolTip": "Assets\\Editor\\CoreCarrySetupEditor.cs",
+              "ViewState": "AgIAAAEAAAAAAAAAAABBwBAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-10-30T00:43:47.081Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
               "DocumentIndex": 6,
               "Title": "KnightSwordPrototype.cs",
               "DocumentMoniker": "C:\\Users\\ydauser01\\Documents\\_git\\3DStealthGame\\Assets\\Scripts\\Masataka\\Player\\KnightSwordPrototype.cs",
@@ -211,8 +222,7 @@
               "RelativeToolTip": "Assets\\Scripts\\Masataka\\Player\\KnightSwordPrototype.cs",
               "ViewState": "AgIAACMAAAAAAAAAAAArwDIAAAB+AAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-13T02:01:45.155Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-11-13T02:01:45.155Z"
             },
             {
               "$type": "Document",
@@ -224,8 +234,7 @@
               "RelativeToolTip": "Assets\\Scripts\\Ryuki\\Core.cs",
               "ViewState": "AgIAAAAAAAAAAAAAAAAAAAsAAAAFAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-04T03:59:39.362Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-11-04T03:59:39.362Z"
             },
             {
               "$type": "Document",
@@ -237,8 +246,7 @@
               "RelativeToolTip": "Assets\\Scripts\\Ryuki\\PlayerCoreCarrier.cs",
               "ViewState": "AgIAAAAAAAAAAAAAAAAAAAYBAAAEAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-10-30T00:47:25.073Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-10-30T00:47:25.073Z"
             },
             {
               "$type": "Document",
@@ -250,8 +258,7 @@
               "RelativeToolTip": "Assets\\Scripts\\Masataka\\Player\\PlayerController.cs",
               "ViewState": "AgIAAAAAAAAAAAAAAAAAAF4AAAAEAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-10-30T00:44:18.171Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-10-30T00:44:18.171Z"
             },
             {
               "$type": "Document",
@@ -263,20 +270,7 @@
               "RelativeToolTip": "Assets\\Scripts\\Masataka\\Player\\PlayerCombatController.cs",
               "ViewState": "AgIAALEAAAAAAAAAAAAAALwAAABVAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-10-30T00:43:47.614Z",
-              "EditorCaption": ""
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 33,
-              "Title": "CoreCarrySetupEditor.cs",
-              "DocumentMoniker": "C:\\Users\\ydauser01\\Documents\\_git\\3DStealthGame\\Assets\\Editor\\CoreCarrySetupEditor.cs",
-              "RelativeDocumentMoniker": "Assets\\Editor\\CoreCarrySetupEditor.cs",
-              "ToolTip": "C:\\Users\\ydauser01\\Documents\\_git\\3DStealthGame\\Assets\\Editor\\CoreCarrySetupEditor.cs",
-              "RelativeToolTip": "Assets\\Editor\\CoreCarrySetupEditor.cs",
-              "ViewState": "AgIAAAEAAAAAAAAAAABBwBAAAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-10-30T00:43:47.081Z"
+              "WhenOpened": "2026-10-30T00:43:47.614Z"
             },
             {
               "$type": "Document",
@@ -408,8 +402,7 @@
               "RelativeToolTip": "Assets\\Scripts\\Masataka\\Managers\\QuickChatManager.cs",
               "ViewState": "AgIAAAAAAAAAAAAAAAAAALcAAAABAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-06-12T05:04:03.644Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-06-12T05:04:03.644Z"
             },
             {
               "$type": "Document",
