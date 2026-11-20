@@ -32,7 +32,8 @@ public class ElementGenerator : MonoBehaviour
     GameObject[] respawnPointsList = new GameObject[1];             // リスポーン地点リスト
     GameObject wallObjects;                                         // マップ作成用キューブ
     GameObject laserPrefab;                                         // レーザー 
-    GameObject laserEmitterPrefab;
+    GameObject laserEmitterPrefab;                                  // レーザー発射口
+    GameObject floorPrefab;                                         // フロア
 
     // 仮作成用プレイヤースイッチギミックに必要なアイテム
     public GameObject[] powerItemBlue = new GameObject[1];          // 青用アイテム               
@@ -175,6 +176,9 @@ public class ElementGenerator : MonoBehaviour
         // 壁を生成
         GenerateWall();
 
+        // 床生成
+        GenerateFloor();
+
         // 敵・アイテム・ゴール・プレイヤー初期配置決め
         GenerateObjectsCSV();
 
@@ -199,6 +203,9 @@ public class ElementGenerator : MonoBehaviour
     {
         // マップ作成用キューブ
         wallObjects = (GameObject)Resources.Load("Prefabs/Ryuki/WallPrefab");
+
+        // フロア生成
+        floorPrefab = (GameObject)Resources.Load("Prefabs/Ryuki/FloorPrefab");
 
         // コア生成
         coresList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/Crown");
@@ -318,6 +325,60 @@ public class ElementGenerator : MonoBehaviour
                 CreateWallBlock(startX, width - 1, y, objWall, currentWallType, currentWallID);
             }
         }
+    }
+
+    /// <summary>
+    /// 床生成
+    /// </summary>
+    void GenerateFloor()
+    {
+        if (floorPrefab == null) return;
+
+        GameObject floorParent = new GameObject("Floors");
+        int width = map.GetLength(0);
+        int height = map.GetLength(1);
+
+        for (int y = 0; y < height; y++)
+        {
+            int startX = -1;
+
+            for (int x = 0; x < width; x++)
+            {
+                string cell = map[x, y];
+                string type = string.IsNullOrEmpty(cell) ? "0" : cell.Split('_')[0].Trim();
+
+                // 穴以外のマスには床を敷く
+                bool hasFloor = (type != "11");
+
+                if (hasFloor)
+                {
+                    if (startX == -1) startX = x;
+                }
+                else
+                {
+                    if (startX != -1)
+                    {
+                        CreateFloorBlock(startX, x - 1, y, floorParent.transform);
+                        startX = -1;
+                    }
+                }
+            }
+
+            if (startX != -1)
+            {
+                CreateFloorBlock(startX, width - 1, y, floorParent.transform);
+            }
+        }
+    }
+
+    void CreateFloorBlock(int startX, int endX, int y, Transform parent)
+    {
+        int length = endX - startX + 1;
+        GameObject floor = Instantiate(floorPrefab, parent);
+        // 床の上面が Y = 0 になるように、高さ1のCubeを Y = -0.5f に配置
+        floor.transform.localScale = new Vector3(length, 1f, 1f);
+        float centerX = startX + (length / 2f) - 0.5f;
+        floor.transform.position = new Vector3(centerX, -0.5f, y);
     }
 
     /// <summary>
