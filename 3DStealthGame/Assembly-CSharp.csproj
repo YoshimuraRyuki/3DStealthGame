@@ -74,6 +74,7 @@
     <Compile Include="Assets\Scripts\Ryuki\CsvMapLoader.cs" />
     <Compile Include="Assets\Scripts\Masataka\Core\CoreCarryController.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopProjectile.cs" />
+    <Compile Include="Assets\Scripts\Ryuki\FloorTopSideMaterial.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopGameSession.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopChain.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\IDamageable.cs" />
@@ -84,6 +85,7 @@
     <Compile Include="Assets\Scripts\Ryuki\SwitchManager.cs" />
     <Compile Include="Assets\Scripts\Ryuki\MiniMap.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.WorldEvents.cs" />
+    <Compile Include="Assets\Scripts\Ryuki\LavaScroll.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\EnemyLockOnIndicator.cs" />
     <Compile Include="Assets\Scripts\Ryuki\ElementGenerator.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerDashController.cs" />
@@ -155,6 +157,7 @@
     <None Include="Assets\Resources\Materials\Maasataka\ItemOutline.shader" />
     <None Include="Assets\TextMesh Pro\Resources\LineBreaking Following Characters.txt" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile Masking.shader" />
+    <None Include="Assets\Shaders\ShaderPack.txt" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF Overlay.shader" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_Bitmap-Mobile.shader" />
     <None Include="Assets\TextMesh Pro\Fonts\LiberationSans - OFL.txt" />

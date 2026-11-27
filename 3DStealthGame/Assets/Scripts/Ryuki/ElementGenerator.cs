@@ -31,6 +31,7 @@ public class ElementGenerator : MonoBehaviour
     GameObject[] mapTilesList = new GameObject[4];                  // マップタイルリスト
     GameObject[] respawnPointsList = new GameObject[1];             // リスポーン地点リスト
     GameObject wallObjects;                                         // マップ作成用キューブ
+    GameObject floorPrefab;
 
     // 仮作成用プレイヤースイッチギミックに必要なアイテム
     public GameObject[] powerItemBlue = new GameObject[1];                 // 青用アイテム               
@@ -171,6 +172,8 @@ public class ElementGenerator : MonoBehaviour
         // 壁を生成
         GenerateWall();
 
+        GenerateFloor();
+
         // 敵・アイテム・ゴール・プレイヤー初期配置決め
         GenerateObjectsCSV();
 
@@ -195,6 +198,8 @@ public class ElementGenerator : MonoBehaviour
     {
         // マップ作成用キューブ
         wallObjects = (GameObject)Resources.Load("Prefabs/Ryuki/WallPrefab");
+
+        floorPrefab = (GameObject)Resources.Load("Prefabs/Ryuki/FloorPrefab");
 
         // コア生成
         coresList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/Core");
@@ -423,6 +428,35 @@ public class ElementGenerator : MonoBehaviour
         if (col2 != null)
         {
             col2.enabled = enableWallCollider;
+        }
+    }
+
+    /// <summary>
+    /// 床生成（1マスずつ生成）
+    /// </summary>
+    void GenerateFloor()
+    {
+        if (floorPrefab == null) return;
+
+        GameObject floorParent = new GameObject("Floors");
+        int width = map.GetLength(0);
+        int height = map.GetLength(1);
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                string cell = map[x, y];
+                string type = string.IsNullOrEmpty(cell) ? "0" : cell.Split('_')[0].Trim();
+
+                // 穴（11）以外のマスには床を1マスずつ敷く
+                if (type != "9")
+                {
+                    GameObject floor = Instantiate(floorPrefab, floorParent.transform);
+                    floor.transform.localScale = Vector3.one;
+                    floor.transform.position = new Vector3(x, -0.5f, y);
+                }
+            }
         }
     }
 

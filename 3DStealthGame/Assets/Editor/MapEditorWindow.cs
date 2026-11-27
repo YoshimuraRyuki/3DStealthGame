@@ -20,6 +20,7 @@ public class MapEditorWindow : EditorWindow
         Player1 = 6,         // プレイヤー1
         Player2 = 7,         // プレイヤー2
         Core = 8,            // コア
+        Hole = 9,            // ホール
     }
 
     #endregion
@@ -256,11 +257,12 @@ public class MapEditorWindow : EditorWindow
             case "1": return new Color(1.0f, 1.0f, 1.0f, 1.0f);     // 1: 床 (白)
             case "2": return new Color(0.7f, 0.7f, 0.7f, 1.0f);     // 2: 通路 (ライトグレー)
             case "3": return new Color(1.0f, 0.5f, 0.0f, 1.0f);     // 3: 敵 (オレンジ)
-            case "4": return new Color(1.0f, 0.2f, 0.2f, 1.0f);     // 4: ゴール (赤)
+            case "4": return new Color(0.6f, 0.2f, 0.8f, 1.0f);     // 4: ゴール (赤)
             case "5": return new Color(0.0f, 0.8f, 1.0f, 1.0f);     // 5: 巡回ポイント (シアン)
             case "6": return new Color(0.2f, 0.6f, 1.0f, 1.0f);     // 6: プレイヤー1 (青)
             case "7": return new Color(0.2f, 0.9f, 0.3f, 1.0f);     // 7: プレイヤー2 (緑)
             case "8": return new Color(0.9f, 0.8f, 0.2f, 1.0f);     // 8: コア (黄色)
+            case "9": return new Color(1.0f, 0.2f, 0.2f, 1.0f);    // 9: 穴
             default: return Color.white;
         }
     }
