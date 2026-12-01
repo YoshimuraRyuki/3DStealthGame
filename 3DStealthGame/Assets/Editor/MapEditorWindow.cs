@@ -11,27 +11,25 @@ public class MapEditorWindow : EditorWindow
 
     public enum MapObjectType
     {
-        NormalWall = 0,       // 通常の壁
-        Floor = 1,            // 床・空白
-        Road = 2,             // 通路
-        Enemy = 3,            // 敵
-        Goal = 4,             // ゴール
-        PatrolPoint = 5,      // 巡回ポイント
-        Player1 = 6,          // プレイヤー1
-        Player2 = 7,          // プレイヤー2
-        Core = 8,             // コア
-        LaserVertical = 9,    // 縦レーザー
-        LaserHorizontal = 10, // 横レーザー
-        Hole = 11  // 穴
+        NormalWall = 0,      // 通常の壁
+        Floor = 1,           // 床・空白
+        Road = 2,            // 通路
+        Enemy = 3,           // 敵
+        Goal = 4,            // ゴール
+        PatrolPoint = 5,     // 巡回ポイント
+        Player1 = 6,         // プレイヤー1
+        Player2 = 7,         // プレイヤー2
+        Core = 8,            // コア
+        Hole = 9,            // ホール
     }
 
     #endregion
 
     #region マップデータ
 
-    int rows = 53;                                     // 縦100マス
-    int cols = 50;                                     // 横50マス
-    string[,] mapData;                                 // マップデータを保持する2次元配列
+    int rows = 100;                                     // 縦100マス
+    int cols = 50;                                      // 横50マス
+    string[,] mapData;                                  // マップデータを保持する2次元配列
     string csvFilePath = "Assets/Resources/map.csv";   // CSVファイルの保存パス
     #endregion
 
@@ -57,20 +55,11 @@ public class MapEditorWindow : EditorWindow
 
     void OnEnable()
     {
-        if (File.Exists(csvFilePath))
-        {
-            LoadFromCSV();
-        }
-        else
-        {
-            ResetMap();
-        }
+        ResetMap();
     }
 
     void ResetMap()
     {
-        rows = 53;
-        cols = 50;
         mapData = new string[rows, cols];
         for (int r = 0; r < rows; r++)
         {
@@ -239,14 +228,6 @@ public class MapEditorWindow : EditorWindow
                 {
                     GUI.Label(drawRect, data[1], targetStyle);
                 }
-                else if (typeStr == "9")
-                {
-                    GUI.Label(drawRect, "縦", targetStyle);
-                }
-                else if (typeStr == "10")
-                {
-                    GUI.Label(drawRect, "横", targetStyle);
-                }
             }
         }
 
@@ -272,18 +253,16 @@ public class MapEditorWindow : EditorWindow
     {
         switch (typeStr)
         {
-            case "0": return new Color(0.15f, 0.15f, 0.15f, 1.0f);  // 0: 壁 (ダークグレー)
+            case "0": return new Color(0.15f, 0.15f, 0.15f, 1.0f); // 0: 壁 (ダークグレー)
             case "1": return new Color(1.0f, 1.0f, 1.0f, 1.0f);     // 1: 床 (白)
             case "2": return new Color(0.7f, 0.7f, 0.7f, 1.0f);     // 2: 通路 (ライトグレー)
             case "3": return new Color(1.0f, 0.5f, 0.0f, 1.0f);     // 3: 敵 (オレンジ)
-            case "4": return new Color(0.5f, 0.0f, 0.5f, 1.0f);   // 4: ゴール (紫)
+            case "4": return new Color(0.6f, 0.2f, 0.8f, 1.0f);     // 4: ゴール (赤)
             case "5": return new Color(0.0f, 0.8f, 1.0f, 1.0f);     // 5: 巡回ポイント (シアン)
             case "6": return new Color(0.2f, 0.6f, 1.0f, 1.0f);     // 6: プレイヤー1 (青)
             case "7": return new Color(0.2f, 0.9f, 0.3f, 1.0f);     // 7: プレイヤー2 (緑)
             case "8": return new Color(0.9f, 0.8f, 0.2f, 1.0f);     // 8: コア (黄色)
-            case "9": return new Color(1.0f, 0.2f, 0.6f, 1.0f);     // 9: レーザー (ピンク)
-            case "10": return new Color(1.0f, 0.2f, 0.6f, 1.0f);    // 10: レーザー (ピンク)
-            case "11": return new Color(1.0f, 0.2f, 0.2f, 1.0f);  // 11: 穴 (赤)
+            case "9": return new Color(1.0f, 0.2f, 0.2f, 1.0f);    // 9: 穴
             default: return Color.white;
         }
     }
@@ -314,37 +293,17 @@ public class MapEditorWindow : EditorWindow
             return;
         }
 
-        string[] rawLines = File.ReadAllLines(csvFilePath);
-        List<string> lines = new List<string>();
-
-        // 空行を除外
-        foreach (var line in rawLines)
-        {
-            if (!string.IsNullOrWhiteSpace(line))
-            {
-                lines.Add(line.Trim());
-            }
-        }
-
-        if (lines.Count == 0) return;
-
-        // 読み込んだCSVのサイズを反映
-        rows = lines.Count;
+        string[] lines = File.ReadAllLines(csvFilePath);
+        rows = lines.Length;
         cols = lines[0].Split(',').Length;
         mapData = new string[rows, cols];
+
         for (int r = 0; r < rows; r++)
         {
             string[] values = lines[r].Split(',');
             for (int c = 0; c < cols; c++)
             {
-                if (c < values.Length)
-                {
-                    mapData[r, c] = values[c].Trim();
-                }
-                else
-                {
-                    mapData[r, c] = "0";
-                }
+                mapData[r, c] = values[c];
             }
         }
         Repaint();

@@ -31,13 +31,11 @@ public class ElementGenerator : MonoBehaviour
     GameObject[] mapTilesList = new GameObject[4];                  // マップタイルリスト
     GameObject[] respawnPointsList = new GameObject[1];             // リスポーン地点リスト
     GameObject wallObjects;                                         // マップ作成用キューブ
-    GameObject laserPrefab;                                         // レーザー 
-    GameObject laserEmitterPrefab;                                  // レーザー発射口
-    GameObject floorPrefab;                                         // フロア
+    GameObject floorPrefab;
 
     // 仮作成用プレイヤースイッチギミックに必要なアイテム
-    public GameObject[] powerItemBlue = new GameObject[1];          // 青用アイテム               
-    public GameObject[] powerItemGreen = new GameObject[1];         // 緑用アイテム
+    public GameObject[] powerItemBlue = new GameObject[1];                 // 青用アイテム               
+    public GameObject[] powerItemGreen = new GameObject[1];                // 緑用アイテム
 
     Sprite goalIcon;                                                // ゴールアイコン
     Sprite switchOFFIcon;                                           // スイッチアイコン
@@ -67,8 +65,6 @@ public class ElementGenerator : MonoBehaviour
         Player1 = 6,
         Player2 = 7,
         Core = 8,
-        LaserVertical = 9,   // 縦（上下・Z方向）
-        LaserHorizontal = 10 // 横（左右・X方向）
     }
 
     // メンバ変数として追加
@@ -176,7 +172,6 @@ public class ElementGenerator : MonoBehaviour
         // 壁を生成
         GenerateWall();
 
-        // 床生成
         GenerateFloor();
 
         // 敵・アイテム・ゴール・プレイヤー初期配置決め
@@ -204,11 +199,10 @@ public class ElementGenerator : MonoBehaviour
         // マップ作成用キューブ
         wallObjects = (GameObject)Resources.Load("Prefabs/Ryuki/WallPrefab");
 
-        // フロア生成
         floorPrefab = (GameObject)Resources.Load("Prefabs/Ryuki/FloorPrefab");
 
         // コア生成
-        coresList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/Crown");
+        coresList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/Core");
 
         // ゴール
         goalObjects = (GameObject)Resources.Load("Prefabs/Ryuki/Goal");
@@ -233,9 +227,11 @@ public class ElementGenerator : MonoBehaviour
         // 巡回ポイント
         patrolPointsList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/PatrolPoint");
 
-        // レーザー
-        laserPrefab = (GameObject)Resources.Load("Prefabs/Ryuki/Laser");
-        laserEmitterPrefab = (GameObject)Resources.Load("Prefabs/Ryuki/LaserEmitter");
+        // 2Dのマップチップ読み込み
+        //mapTilesList[0] = Resources.Load<GameObject>("Prefabs/Ryuki/Map2D/MapUI_0");
+        //mapTilesList[1] = Resources.Load<GameObject>("Prefabs/Ryuki/Map2D/MapUI_1");
+        //mapTilesList[2] = Resources.Load<GameObject>("Prefabs/Ryuki/Map2D/MapUI_2");
+        //mapTilesList[3] = Resources.Load<GameObject>("Prefabs/Ryuki/Map2D/MapUI_3");
 
         // リスポーン地点
         respawnPointsList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/Respawn");
@@ -325,45 +321,6 @@ public class ElementGenerator : MonoBehaviour
                 CreateWallBlock(startX, width - 1, y, objWall, currentWallType, currentWallID);
             }
         }
-    }
-
-    /// <summary>
-    /// 床生成
-    /// </summary>
-    void GenerateFloor()
-    {
-        if (floorPrefab == null) return;
-
-        GameObject floorParent = new GameObject("Floors");
-        int width = map.GetLength(0);
-        int height = map.GetLength(1);
-
-        for (int y = 0; y < height; y++)
-        {
-            for (int x = 0; x < width; x++)
-            {
-                string cell = map[x, y];
-                string type = string.IsNullOrEmpty(cell) ? "0" : cell.Split('_')[0].Trim();
-
-                // 穴（11）以外のマスには床を1マスずつ敷く
-                if (type != "11")
-                {
-                    GameObject floor = Instantiate(floorPrefab, floorParent.transform);
-                    floor.transform.localScale = Vector3.one;
-                    floor.transform.position = new Vector3(x, -0.5f, y);
-                }
-            }
-        }
-    }
-
-    void CreateFloorBlock(int startX, int endX, int y, Transform parent)
-    {
-        int length = endX - startX + 1;
-        GameObject floor = Instantiate(floorPrefab, parent);
-        // 床の上面が Y = 0 になるように、高さ1のCubeを Y = -0.5f に配置
-        floor.transform.localScale = new Vector3(length, 1f, 1f);
-        float centerX = startX + (length / 2f) - 0.5f;
-        floor.transform.position = new Vector3(centerX, -0.5f, y);
     }
 
     /// <summary>
@@ -474,6 +431,35 @@ public class ElementGenerator : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 床生成（1マスずつ生成）
+    /// </summary>
+    void GenerateFloor()
+    {
+        if (floorPrefab == null) return;
+
+        GameObject floorParent = new GameObject("Floors");
+        int width = map.GetLength(0);
+        int height = map.GetLength(1);
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                string cell = map[x, y];
+                string type = string.IsNullOrEmpty(cell) ? "0" : cell.Split('_')[0].Trim();
+
+                // 穴（11）以外のマスには床を1マスずつ敷く
+                if (type != "9")
+                {
+                    GameObject floor = Instantiate(floorPrefab, floorParent.transform);
+                    floor.transform.localScale = Vector3.one;
+                    floor.transform.position = new Vector3(x, -0.5f, y);
+                }
+            }
+        }
+    }
+
     public void RebakeNavMesh()
     {
         if (navMeshSurface != null)
@@ -562,114 +548,9 @@ public class ElementGenerator : MonoBehaviour
                         Instantiate(coresList[0], pos + Vector3.up * 0.5f, Quaternion.identity);
                         map[x, y] = "1";
                         break;
-
-                    case MapObjectType.LaserVertical: // 縦レーザー（上下：Z軸方向）
-                        CreateLaser(x, y, true);
-                        map[x, y] = "1";
-                        break;
-
-                    case MapObjectType.LaserHorizontal: // 横レーザー（左右：X軸方向）
-                        CreateLaser(x, y, false);
-                        map[x, y] = "1";
-                        break;
                 }
             }
         }
-    }
-
-    /// <summary>
-    /// 指定マスから壁に当たるまで上下または左右にレーザーを伸ばして生成する
-    /// </summary>
-    void CreateLaser(int startX, int startY, bool isVertical)
-    {
-        int width = map.GetLength(0);
-        int height = map.GetLength(1);
-        float laserHeight = 1.0f;
-
-        if (isVertical)
-        {
-            // 縦方向の探索 
-            int minY = startY;
-            int maxY = startY;
-            // 下方向へ壁に当たるまで探索
-            for (int y = startY - 1; y >= 0; y--)
-            {
-                if (IsWallCell(map[startX, y])) break;
-                minY = y;
-            }
-            // 上方向へ壁に当たるまで探索
-            for (int y = startY + 1; y < height; y++)
-            {
-                if (IsWallCell(map[startX, y])) break;
-                maxY = y;
-            }
-
-            int length = maxY - minY + 1;
-            float centerZ = minY + (length / 2f) - 0.5f;
-
-            GameObject laser = Instantiate(laserPrefab);
-            laser.transform.position = new Vector3(startX, laserHeight, centerZ); // 高さはプレイヤーに合わせて調整
-            laser.transform.localScale = new Vector3(0.2f, 0.2f, length);  // Z方向に伸ばす
-
-            // 両端に発射口を生成
-            if (laserEmitterPrefab != null)
-            {
-                // マスの中心は整数座標なので、±0.45f ずらして壁面にめり込ませるように配置
-                Vector3 bottomPos = new Vector3(startX, laserHeight, minY - 0.45f);
-                Vector3 topPos = new Vector3(startX, laserHeight, maxY + 0.45f);
-
-                Instantiate(laserEmitterPrefab, bottomPos, Quaternion.identity);
-                Instantiate(laserEmitterPrefab, topPos, Quaternion.identity);
-            }
-        }
-        else
-        {
-            // 横方向の探索
-            int minX = startX;
-            int maxX = startX;
-
-            // 左方向（Xマイナス）へ壁に当たるまで探索
-            for (int x = startX - 1; x >= 0; x--)
-            {
-                if (IsWallCell(map[x, startY])) break;
-                minX = x;
-            }
-            // 右方向（Xプラス）へ壁に当たるまで探索
-            for (int x = startX + 1; x < width; x++)
-            {
-                if (IsWallCell(map[x, startY])) break;
-                maxX = x;
-            }
-
-            int length = maxX - minX + 1;
-            float centerX = minX + (length / 2f) - 0.5f;
-
-            GameObject laser = Instantiate(laserPrefab);
-            laser.transform.position = new Vector3(centerX, laserHeight, startY);
-            laser.transform.localScale = new Vector3(length, 0.2f, 0.2f);  // X方向に伸ばす
-
-            // 両端に発射口を生成
-            if (laserEmitterPrefab != null)
-            {
-                Vector3 leftPos = new Vector3(minX - 0.45f, laserHeight, startY);
-                Vector3 rightPos = new Vector3(maxX + 0.45f, laserHeight, startY);
-
-                // 横向きの場合は90度回転させて向きを合わせる（Cylinder等の場合）
-                Quaternion rot = Quaternion.Euler(0, 90f, 0);
-                Instantiate(laserEmitterPrefab, leftPos, rot);
-                Instantiate(laserEmitterPrefab, rightPos, rot);
-            }
-        }
-    }
-
-    /// <summary>
-    /// セルが壁かどうかを判定するヘルパー関数
-    /// </summary>
-    bool IsWallCell(string cell)
-    {
-        if (string.IsNullOrEmpty(cell)) return true; // 空白は壁とみなす
-        string type = cell.Split('_')[0].Trim();
-        return (type == "0" || type == "12" || type == "17" || type == "18");
     }
 
     #region 澤田作：サーバ関連処理

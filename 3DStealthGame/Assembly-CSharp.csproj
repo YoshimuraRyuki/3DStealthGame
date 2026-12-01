@@ -74,6 +74,7 @@
     <Compile Include="Assets\Scripts\Ryuki\CsvMapLoader.cs" />
     <Compile Include="Assets\Scripts\Masataka\Core\CoreCarryController.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopProjectile.cs" />
+    <Compile Include="Assets\Scripts\Ryuki\FloorTopSideMaterial.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopGameSession.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\KnightSwordPrototype.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopChain.cs" />
