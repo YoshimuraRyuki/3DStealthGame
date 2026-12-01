@@ -958,7 +958,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 520
   player: {fileID: 2072795091767466297, guid: da99b9dbceb22af41884bfc73e3a87a0, type: 3}
-  hearingRange: 4
+  hearingRange: 0
   alertDuration: 2
   coreRadius: 10
   coreHoldPoint: {fileID: 755151456994104525}

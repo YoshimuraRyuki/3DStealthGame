@@ -390,8 +390,8 @@ public class EnemyManager : MonoBehaviour
         }
 
         // 両方のプレイヤーを確認して近い方をターゲットに
-        GameObject p1 = GameObject.FindWithTag("Player1");
-        GameObject p2 = GameObject.FindWithTag("Player2");
+        GameObject p1 = GameObject.FindWithTag("Player");
+        GameObject p2 = GameObject.FindWithTag("Player");
 
         if (enemyState == EnemyState.FocusPlayer && isFoundPlayer && targetPlayer != null)
         {
