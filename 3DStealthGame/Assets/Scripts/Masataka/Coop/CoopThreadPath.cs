@@ -1,0 +1,157 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>描画・コア押し・長さ制限で共用する経路。壁の四隅と、敵の丸い外周に対応。</summary>
+[DisallowMultipleComponent]
+public sealed class CoopThreadPath : MonoBehaviour
+{
+    public static CoopThreadPath Active { get; private set; }
+    public bool wrapWalls = true;
+    public bool wrapTargets = true;
+    public LayerMask wallLayers = ~0;
+    [Min(0.01f)] public float cornerClearance = 0.08f;
+    [Tooltip("壁に手が少し入ったとき、糸の端だけ壁の表面へ移す最大距離。プレイヤーは移動しません。")]
+    [Min(0f)] public float handWallTolerance = 0.5f;
+    [Min(0.5f)] public float searchMargin = 3f;
+    [Range(1, 32)] public int maxCorners = 32;
+    [Range(1, 128)] public int maxWalls = 64;
+    [Header("実行中の診断")]
+    [SerializeField] private string debugStatus = "端点待ち";
+    [SerializeField] private int cornerCount;
+    [SerializeField] private float routedLength;
+    [SerializeField] private int wrapTargetCount;
+    public int WrapTargetCount => wrapTargetCount;
+    public string DebugStatus => debugStatus;
+    public int CornerCount => cornerCount;
+    public float RoutedLength => routedLength;
+    public bool HasEndpoints { get; private set; }
+    public bool IsValid { get; private set; }
+    public int Revision => solver.Revision;
+    public IReadOnlyList<Vector3> Points => solver.Points;
+    private CoopThreadVisual visual;
+    private readonly CoopThreadPathSolver solver = new CoopThreadPathSolver();
+    private readonly List<CoopThreadPathSolver.Wall> walls = new List<CoopThreadPathSolver.Wall>();
+    private Transform oldFirst, oldSecond;
+    private Vector3 oldStart, oldEnd;
+    private bool hadPath;
+    private int lastFrame = -1;
+    private void OnEnable()
+    {
+        if (Active == null) Active = this;
+        ResetPath();
+        if (GetComponent<CoopThreadEncirclementDetector>() == null)
+            gameObject.AddComponent<CoopThreadEncirclementDetector>();
+    }
+    private void OnDisable() { if (Active == this) Active = null; ResetPath(); }
+    public void ResetPath() { solver.Reset(); IsValid = HasEndpoints = hadPath = false; lastFrame = -1; cornerCount = wrapTargetCount = 0; routedLength = 0f; }
+    public bool Refresh()
+    {
+        if (visual == null) visual = GetComponent<CoopThreadVisual>();
+        Transform first, second;
+        if (!isActiveAndEnabled || visual == null || !visual.TryGetEndpoints(out first, out second))
+        { ResetPath(); debugStatus = "両端の手を取得できていない"; return false; }
+        Vector3 a = first.position, b = second.position;
+        if (!Finite(a) || !Finite(b)) { ResetPath(); debugStatus = "端点の座標が不正"; return false; }
+        // 敵は端点が静止していても動く。対象がある間は端点だけを見たキャッシュを使わない。
+        if (wrapTargetCount == 0 && (!wrapTargets || CoopThreadWrapTarget.Active.Count == 0) && hadPath && IsValid && lastFrame == Time.frameCount && oldFirst == first && oldSecond == second &&
+            (a - oldStart).sqrMagnitude == 0f && (b - oldEnd).sqrMagnitude == 0f) return true;
+        lastFrame = Time.frameCount;
+        if (hadPath && (oldFirst != first || oldSecond != second || (a - oldStart).sqrMagnitude > 9f || (b - oldEnd).sqrMagnitude > 9f)) solver.Reset();
+        HasEndpoints = true; oldFirst = first; oldSecond = second;
+        oldStart = a; oldEnd = b; hadPath = true;
+        walls.Clear();
+        wrapTargetCount = 0;
+        if (wrapWalls)
+        {
+            Vector3 center = (a + b) * 0.5f;
+            float radius = Vector3.Distance(a, b) * 0.5f + Mathf.Max(0.5f, searchMargin);
+            var candidates = new List<BoxCollider>();
+            foreach (var c in Physics.OverlapSphere(center, radius, wallLayers, QueryTriggerInteraction.Ignore))
+            {
+                var box = c as BoxCollider;
+                if (box == null || !box.enabled || box.isTrigger ||
+                    box.GetComponentInParent<PlayerController>() != null || box.GetComponentInParent<Core>() != null ||
+                    box.GetComponentInParent<EnemyManager>() != null ||
+                    box.GetComponentInParent<CoopThreadWrapTarget>() != null ||
+                    (box.attachedRigidbody != null && !box.attachedRigidbody.isKinematic) ||
+                    Mathf.Abs(Vector3.Dot(box.transform.up, Vector3.up)) < 0.999f) continue;
+                // 床・天井は糸の高さに交差しなければ除外する。
+                if (box.bounds.max.y <= center.y + 0.01f || box.bounds.min.y >= center.y - 0.01f) continue;
+                candidates.Add(box);
+            }
+            candidates.Sort((x, y) =>
+            {
+                int n = x.bounds.center.x.CompareTo(y.bounds.center.x);
+                if (n == 0) n = x.bounds.center.z.CompareTo(y.bounds.center.z);
+                if (n == 0) n = x.GetInstanceID().CompareTo(y.GetInstanceID());
+                return n;
+            });
+            if (candidates.Count > maxWalls)
+            { IsValid = false; debugStatus = "壁が探索上限を超えた：Wall LayersかMax Wallsを調整"; return false; }
+            foreach (var box in candidates)
+            {
+                Vector3 c = box.transform.TransformPoint(box.center);
+                Vector3 x = CoopThreadPushMath.Flat(box.transform.TransformVector(Vector3.right * (box.size.x * 0.5f)));
+                Vector3 z = CoopThreadPushMath.Flat(box.transform.TransformVector(Vector3.forward * (box.size.z * 0.5f)));
+                x += x.normalized * Mathf.Max(0.01f, cornerClearance); z += z.normalized * Mathf.Max(0.01f, cornerClearance);
+                c.y = center.y;
+                // XZで反時計回り。負のスケールも補正する。
+                var corners = new[] { c - x - z, c + x - z, c + x + z, c - x + z };
+                Vector3 e0 = corners[1] - corners[0], e1 = corners[2] - corners[1];
+                if (e0.x * e1.z - e0.z * e1.x < 0f) System.Array.Reverse(corners);
+                walls.Add(new CoopThreadPathSolver.Wall(box.GetInstanceID(), corners));
+            }
+        }
+        if (wrapTargets)
+        {
+            foreach (var target in CoopThreadWrapTarget.Active)
+            {
+                if (target == null || !target.InRange(a, b, searchMargin)) continue;
+                walls.Add(target.Build((a.y + b.y) * 0.5f, cornerClearance));
+                wrapTargetCount++;
+            }
+        }
+        Vector3 surfaceA, surfaceB;
+        bool firstOutside = CoopThreadPathSolver.TrySurfaceEndpoint(a, walls, Mathf.Max(0f, handWallTolerance), out surfaceA);
+        bool secondOutside = CoopThreadPathSolver.TrySurfaceEndpoint(b, walls, Mathf.Max(0f, handWallTolerance), out surfaceB);
+        if (!firstOutside || !secondOutside)
+        {
+            IsValid = false;
+            debugStatus = "手が壁の奥にある：壁ColliderとHand Wall Toleranceを確認";
+            return false;
+        }
+        IsValid = solver.Update(surfaceA, surfaceB, walls, Mathf.Clamp(maxCorners, 1, 32));
+        cornerCount = Mathf.Max(0, solver.Points.Count - 2);
+        routedLength = CoopThreadPathSolver.Length(solver.Points);
+        debugStatus = IsValid ? (cornerCount == 0 ? "直線" : cornerCount + "個の角に引っかかり中") : "経路を作れない：端点が壁内部、または角数の上限";
+        return IsValid;
+    }
+    public bool TryLimitVelocity(Transform player, Vector3 velocity, float dt, float maxLength, out Vector3 limited)
+    {
+        limited = velocity;
+        if (!Refresh() || Points.Count < 2)
+        {
+            if (!HasEndpoints) return false;
+            // 経路エラーでプレイヤーまで固めると壁から離れられない。復帰移動を許可する。
+            return true;
+        }
+        bool first = PlayerRoot(oldFirst) == player, second = PlayerRoot(oldSecond) == player;
+        if (!first && !second) return false;
+        Vector3 endpoint = first ? Points[0] : Points[Points.Count - 1];
+        Vector3 anchor = first ? Points[1] : Points[Points.Count - 2];
+        Vector3 delta = CoopThreadPushMath.Flat(endpoint - anchor);
+        float length = delta.magnitude;
+        if (length < 0.001f) return true;
+        float fixedLength = routedLength - length;
+        float remaining = Mathf.Max(0f, maxLength - 0.15f - fixedLength);
+        Vector3 radial = delta / length;
+        float outward = Vector3.Dot(velocity, radial);
+        float allowed = Mathf.Max(0f, remaining - length) / Mathf.Max(0.001f, dt);
+        // 超過しても引き戻す速度は作らない。外向きだけを止め、静止・内向きはそのまま。
+        if (outward > allowed) limited -= radial * (outward - allowed);
+        return true;
+    }
+    private static Transform PlayerRoot(Transform point)
+    { var player = point.GetComponentInParent<PlayerController>(); return player != null ? player.transform : point; }
+    private static bool Finite(Vector3 p) => !(float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z) || float.IsInfinity(p.x) || float.IsInfinity(p.y) || float.IsInfinity(p.z));
+}

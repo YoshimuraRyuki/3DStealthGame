@@ -9,10 +9,24 @@ public sealed class CoopGameSession : MonoBehaviour
 {
     public static CoopGameSession Instance { get; private set; }
     [Header("ルール調整")]
-    [Min(0.1f)] public float snapshotInterval = 0.1f;
+    [Min(0.02f)] public float snapshotInterval = 0.05f;
     [Min(0f)] public float staggerSeconds = 1.5f;
     [Min(0f)] public float staggerRecoverySeconds = 1f;
     public bool Cleared { get; private set; }
+    [Header("デバッグ用：通常はOFF")]
+    public bool allowCorePickup = false;
+    private readonly CoreDeliveryProgress delivery = new CoreDeliveryProgress();
+    private readonly List<Core> deliveryCores = new List<Core>();
+    private CoreDeliveryGoal[] deliveryGoals;
+    private bool deliveryStarted, receivedDeliveryClock;
+    private float receivedElapsed, elapsedReceivedAt, finishElapsed;
+    private int guestDelivered, guestTotal;
+    public int DeliveredCores => IsHost ? delivery.Delivered : guestDelivered;
+    public int TotalCores => IsHost ? delivery.Total : guestTotal;
+    public float ElapsedSeconds => Cleared ? finishElapsed : (IsHost
+        ? (deliveryStarted ? Mathf.Max(0f, Time.time - startedAt) : 0f)
+        : (receivedDeliveryClock ? receivedElapsed + Mathf.Max(0f, Time.time - elapsedReceivedAt)
+            : (MissionManager.Instance != null ? MissionManager.Instance.GetElapsedSeconds() : 0f)));
     public bool Ready { get; private set; }
     public bool IsHost => network != null && network.IsHostPlayer();
     public CoopChain Chain { get; private set; }
@@ -52,7 +66,13 @@ public sealed class CoopGameSession : MonoBehaviour
         nativeCores = new NativeCoreNetwork(this, network);
         Chain = GetComponent<CoopChain>();
         if (Chain == null) Chain = gameObject.AddComponent<CoopChain>();
-    }
+
+		if (GetComponent<CoopThreadLegacyVisualBridge>() == null)
+			gameObject.AddComponent<CoopThreadLegacyVisualBridge>();
+
+		if (GetComponent<CoopThreadCorePusher>() == null)
+			gameObject.AddComponent<CoopThreadCorePusher>();
+	}
     private void Start()
     {
         // Scene generators run in Awake; enumerate only after all of them finished.
@@ -79,6 +99,14 @@ public sealed class CoopGameSession : MonoBehaviour
         }
         zones = FindObjectsOfType<CoopReturnZone>();
         nativeCores.Initialize();
+        deliveryGoals = FindObjectsOfType<CoreDeliveryGoal>();
+        foreach (Core core in FindObjectsOfType<Core>(true))
+        {
+            if (core.gameObject.scene != SceneManager.GetActiveScene()) continue;
+            deliveryCores.Add(core); delivery.Register(core.GetInstanceID());
+        }
+        if (deliveryGoals.Length == 0) Debug.LogWarning("[Delivery] CoreDeliveryGoalがありません。同梱CoreDeliveryGoal.prefabをGameSceneに配置してください。");
+        if (delivery.Total == 0) Debug.LogWarning("[Delivery] 搬送対象のCoreがありません。");
         //if (cores.Count == 0) Debug.LogError("コアがない");
     }
     public bool NativeCoreInputConsumed => nativeCores != null && nativeCores.InputConsumedThisFrame;
@@ -130,34 +158,41 @@ public sealed class CoopGameSession : MonoBehaviour
                 if (IsHost) { CoopCore core = PlayerCore(id); if (core != null) core.Drop(core.transform.position); }
                 players.Remove(id);
             }
-            if (zones.Length == 0 && network.TryGetCoopSpawn(1, out Vector3 start))
-            {
-                GameObject area = new GameObject("CoopReturnArea_Auto"); area.transform.position = Ground(start);
-                var box = area.AddComponent<BoxCollider>(); box.size = new Vector3(4f, 5f, 4f); box.center = Vector3.up * 1.5f;
-                zones = new[] { area.AddComponent<CoopReturnZone>() };
-            }
+
         }
         if (IsHost) Ready = !string.IsNullOrEmpty(sessionId);
         else if (Time.time - lastSnapshot > 2f) Ready = false;
         if (nativeCores != null) nativeCores.Tick();
         if (!IsHost || !Ready) return;
-        foreach (CoopCore core in cores.Values)
+        if (!deliveryStarted && players.Count > 0)
+        { deliveryStarted = true; startedAt = Time.time; }
+        if (deliveryStarted && !Cleared)
         {
-            if (core.Mode == 1 && players.TryGetValue(core.Owner, out var owner) && owner != null)
+            foreach (Core core in deliveryCores)
             {
-                if (!owner.gameObject.activeInHierarchy || owner.GetComponent<PlayerController>().IsFading) core.Drop(owner.transform.position);
-                else if (!owner.IsStunned && zones.Any(z => z != null && z.Contains(owner.transform.position))) core.Set(3, "", "", core.transform.position);
+                if (core == null) continue;
+                bool inside = false;
+                foreach (CoreDeliveryGoal goal in deliveryGoals)
+                {
+                    if (goal == null || !goal.Contains(core)) continue;
+                    inside = true;
+                    if (delivery.Deliver(core.GetInstanceID()))
+                        Debug.Log("[Delivery] 搬送完了：" + core.name + " " + delivery.Delivered + "/" + delivery.Total);
+                    break;
+                }
+                if (!inside) delivery.Leave(core.GetInstanceID());
             }
-            else if (core.Mode == 0 && core.transform.position.y < -10f) core.Set(0, "", "", core.Home);
+            if (delivery.Complete)
+            { finishElapsed = ElapsedSeconds; Cleared = true; nextSnapshot = 0f; AnnounceClear(); }
         }
-        bool done = cores.Count > 0 && cores.Values.All(c => c.Mode == 3);
-        if (done && !Cleared) { Cleared = true; AnnounceClear(); }
         if (Time.time >= nextSnapshot)
         {
             nextSnapshot = Time.time + snapshotInterval;
             recentImpacts.RemoveAll(impact => impact.expiresAt < Time.time);
             network.SendCoop(new CoopState {
                 session_id = sessionId, sequence = ++sequence, cleared = Cleared,
+                delivery_protocol = 1, elapsed = ElapsedSeconds,
+                delivered_cores = delivery.Delivered, total_cores = delivery.Total,
                 native_core_protocol = 1, native_cores = nativeCores.Capture(),
                 impacts = recentImpacts.ToArray(),
                 cores = cores.Values.Select(c => c.Capture()).ToArray(),
@@ -207,7 +242,7 @@ public sealed class CoopGameSession : MonoBehaviour
 
     public void Interact(string id)
     {
-        if (!Ready || Cleared) return;
+        if (!allowCorePickup || !Ready || Cleared) return;
         CoopCore held = PlayerCore(id);
         var request = new CoopRequest { session_id = sessionId, sender_id = id, op = held != null ? "release" : "pickup" };
         if (held != null) request.target = held.Key;
@@ -240,6 +275,12 @@ public sealed class CoopGameSession : MonoBehaviour
         CoopState state = JsonUtility.FromJson<CoopState>(json);
         if (state.session_id != network.CoopSessionId || state.sequence <= appliedSequence) return;
         appliedSequence = state.sequence; lastSnapshot = Time.time; Ready = true;
+        if (state.delivery_protocol == 1 && !float.IsNaN(state.elapsed) && !float.IsInfinity(state.elapsed) &&
+            state.elapsed >= 0f && state.total_cores >= 0 && state.delivered_cores >= 0 && state.delivered_cores <= state.total_cores)
+        {
+            receivedDeliveryClock = true; receivedElapsed = state.elapsed; elapsedReceivedAt = Time.time;
+            guestDelivered = state.delivered_cores; guestTotal = state.total_cores;
+        }
         nativeCores.Receive(state.native_core_protocol, state.native_cores);
         ApplyImpacts(state.impacts);
         // Enemy state is handled by the existing WebSocket enemy synchronization.
@@ -248,7 +289,16 @@ public sealed class CoopGameSession : MonoBehaviour
         if (state.cores != null) foreach (var c in state.cores) if (cores.TryGetValue(c.key, out var core)) core.Set(c.mode, c.owner, c.enemy, c.position);
         if (state.players != null) foreach (var p in state.players) if (players.TryGetValue(p.id, out var actor)) actor.ApplyTimers(p.stun, p.immune);
         if (state.gimmicks != null) foreach (var g in state.gimmicks) if (gimmicks.TryGetValue(g.key, out var gimmick)) gimmick.Apply(g.activated);
-        if (state.cleared && !Cleared) { Cleared = true; AnnounceClear(); }
+        if (state.cleared && !Cleared)
+        {
+            finishElapsed = ElapsedSeconds;
+            if (!receivedDeliveryClock)
+            {
+                guestTotal = delivery.Total; guestDelivered = guestTotal;
+                Debug.LogWarning("[Delivery] クリアは受信しましたが時間データがありません。ゲスト時間は概算です。Go側でcoop_stateの追加フィールドを中継しているか確認してください。");
+            }
+            Cleared = true; AnnounceClear();
+        }
     }
     private void Handle(CoopRequest request)
     {
@@ -269,7 +319,7 @@ public sealed class CoopGameSession : MonoBehaviour
             CoopShot shot = combat.MakeCoopShot(player.PlayerId, player.Element, request.direction.normalized, sessionId);
             CoopProjectile.Spawn(shot, player.gameObject, true); network.SendCoop(shot); return;
         }
-        if (!cores.TryGetValue(request.target ?? "", out var core)) return;
+        if (!allowCorePickup || !cores.TryGetValue(request.target ?? "", out var core)) return;
         if (request.op == "pickup")
         {
             if (!core.CanPick || PlayerCore(player.PlayerId) != null || PlanarDistance(player.transform.position, core.transform.position) > core.pickupDistance ||
@@ -309,10 +359,16 @@ public sealed class CoopGameSession : MonoBehaviour
     {
         if (announcedClear) return; announcedClear = true;
         foreach (CoopReturnZone zone in zones) if (zone != null) zone.onCleared?.Invoke();
-        MissionManager.Instance?.OnGoal();
-        MissionManager.Instance?.StopTimer();
-        MissionManager.Instance?.ShowClearMessage();
-        if (IsHost) network.SendCoop(new CoopFinish { session_id = sessionId, elapsed = Time.time - startedAt });
+        foreach (Core core in deliveryCores)
+        {
+            if (core == null) continue;
+            var body = core.GetComponent<Rigidbody>();
+            if (body == null) continue;
+            if (!body.isKinematic) { body.velocity = Vector3.zero; body.angularVelocity = Vector3.zero; }
+            body.isKinematic = true; body.useGravity = false;
+        }
+        network.CompleteCoreDelivery(finishElapsed, DeliveredCores, TotalCores, !IsHost && !receivedDeliveryClock);
+        if (IsHost) network.SendCoop(new CoopFinish { session_id = sessionId, elapsed = finishElapsed });
     }
     [Serializable] private sealed class CoopFinish { public string type = "coop_finish", session_id; public float elapsed; }
     private void OnDestroy() { if (Instance == this) Instance = null; }

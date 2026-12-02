@@ -1,9 +1,11 @@
 /// <summary>
-/// ƒŠƒUƒ‹ƒg‰æ–Ê‚É“n‚·ƒvƒŒƒCŒ‹‰ÊB
-/// ƒV[ƒ“‚ğ‚Ü‚½‚¢‚Åg‚¤‚½‚ßAÃ“IƒNƒ‰ƒX‚Æ‚µ‚Ä•Û‚·‚éB
+/// ãƒªã‚¶ãƒ«ãƒˆç”»é¢ã«æ¸¡ã™ãƒ—ãƒ¬ã‚¤çµæœã€‚
+/// ã‚·ãƒ¼ãƒ³ã‚’ã¾ãŸã„ã§ä½¿ã†ãŸã‚ã€é™çš„ã‚¯ãƒ©ã‚¹ã¨ã—ã¦ä¿æŒã™ã‚‹ã€‚
 /// </summary>
 public static class ResultData
 {
+    public static bool isCoreDelivery, approximateTime;
+    public static int deliveredCores, totalCores;
 	public static string playerName = "";
 	public static string remotePlayerName = "";
 	public static float elapsedTime = 0f;
@@ -25,6 +27,7 @@ public static class ResultData
 
 	public static void Reset()
 	{
+        isCoreDelivery = approximateTime = false; deliveredCores = totalCores = 0;
 		playerName = "";
 		remotePlayerName = "";
 		elapsedTime = 0f;

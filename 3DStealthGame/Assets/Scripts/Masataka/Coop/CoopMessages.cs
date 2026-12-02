@@ -21,6 +21,8 @@ public enum AttackElement { Fire = 0, Water = 1 }
     public string type = "coop_state", session_id;
     public int sequence;
     public bool cleared;
+    public int delivery_protocol, delivered_cores, total_cores;
+    public float elapsed;
     public int native_core_protocol;
     public NativeCoreState[] native_cores;
     public CoopImpact[] impacts;

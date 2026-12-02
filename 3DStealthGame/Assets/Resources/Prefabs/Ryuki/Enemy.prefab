@@ -880,6 +880,8 @@ GameObject:
   - component: {fileID: 4614583792957077495}
   - component: {fileID: 7865888513491822896}
   - component: {fileID: 7492919706735819598}
+  - component: {fileID: 1953659783824844982}
+  - component: {fileID: -4087265218894401694}
   m_Layer: 0
   m_Name: Enemy
   m_TagString: Enemy
@@ -995,6 +997,40 @@ NavMeshAgent:
   m_BaseOffset: 0
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 4
+--- !u!114 &1953659783824844982
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2378751683544714875}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28c03c7b5ba8497ea3a300f449d2b4a4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  localCenter: {x: 0, y: 0.8, z: 0}
+  radius: 0.6
+  sides: 16
+  halfHeight: 1.2
+--- !u!114 &-4087265218894401694
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2378751683544714875}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59bfe6b4b06083f4ea6b091f018d76f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  maxHealth: 5
+  hitFlashDuration: 0.08
+  defeatedEffectPrefab: {fileID: 141433446842962269, guid: 9fe8f8b3288e45a44af36ff8aa04486e, type: 3}
+  defeatedEffectOffset: {x: 0, y: 0.8, z: 0}
+  defeatedEffectScale: 1
+  defeatedEffectLifetime: 5
 --- !u!1 &3007810557290453372
 GameObject:
   m_ObjectHideFlags: 0

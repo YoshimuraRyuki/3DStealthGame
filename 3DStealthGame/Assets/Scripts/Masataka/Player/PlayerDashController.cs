@@ -6,6 +6,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(PlayerController), typeof(PlayerInput), typeof(Rigidbody))]
 public sealed class PlayerDashController : MonoBehaviour
 {
+    [SerializeField] private bool dashEnabled = false;
     [SerializeField, Min(0.1f)] private float dashDistance = 3f;
     [SerializeField, Min(0.02f)] private float dashDuration = 0.15f;
     [SerializeField, Min(0f)] private float cooldown = 3f;
@@ -27,7 +28,7 @@ public sealed class PlayerDashController : MonoBehaviour
 
     private void Update()
     {
-        if (player == null || !player.isLocalPlayer || input == null || Time.timeScale <= 0f) return;
+        if (!dashEnabled || player == null || !player.isLocalPlayer || input == null || Time.timeScale <= 0f) return;
         foreach (InputDevice device in input.devices)
         {
             bool pressed = device is Keyboard keyboard &&
@@ -49,6 +50,7 @@ public sealed class PlayerDashController : MonoBehaviour
 
     public bool TryStartDash()
     {
+        if (!dashEnabled) return false;
         // InteractとDashが同じPadボタンでも、コアを置いた直後にダッシュしない。
         if (CoopGameSession.Instance != null && CoopGameSession.Instance.NativeCoreInputConsumed) return false;
         if (Time.timeScale <= 0f || IsDashing || Time.time < nextDashAt || MovementBlocked() || player.IsShotLocked) return false;
@@ -71,6 +73,7 @@ public sealed class PlayerDashController : MonoBehaviour
     // Called from PlayerController.FixedUpdate instead of the normal movement step.
     public bool TickDash(float dt)
     {
+        if (!dashEnabled) { CancelDash(); return false; }
         if (!IsDashing) return false;
         if (dt <= 0f || MovementBlocked() || remaining <= 0.0001f)
         { CancelDash(); return false; }

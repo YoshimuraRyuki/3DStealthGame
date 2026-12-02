@@ -77,7 +77,7 @@ public class MissionManager : MonoBehaviour
 
 		_elapsedSeconds += Time.deltaTime;
 
-		if (!_isTimeUp && _elapsedSeconds >= timeLimitSeconds)
+		if (CoopGameSession.Instance == null && !_isTimeUp && _elapsedSeconds >= timeLimitSeconds)
 		{
 			_isTimeUp = true;
 		}
@@ -211,8 +211,21 @@ public class MissionManager : MonoBehaviour
 
 	#region UI更新
 
+    private static string FormatDeliveryTime(float seconds)
+    {
+        int value = Mathf.Max(0, Mathf.FloorToInt(seconds));
+        return (value / 60).ToString("00") + ":" + (value % 60).ToString("00");
+    }
+
 	private void RefreshUI()
 	{
+        var delivery = CoopGameSession.Instance;
+        if (delivery != null)
+        {
+            if (missionText != null) missionText.text = "コア搬送 " + delivery.DeliveredCores + "/" + delivery.TotalCores +
+                "\n経過時間 " + FormatDeliveryTime(delivery.ElapsedSeconds);
+            return;
+        }
 		if (missionText == null) return;
 
 		int elapsed = Mathf.FloorToInt(_elapsedSeconds);
