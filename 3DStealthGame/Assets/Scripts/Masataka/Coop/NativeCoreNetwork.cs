@@ -9,6 +9,8 @@ public sealed class NativeCoreNetwork
     {
         public string Key;
         public Core Core;
+        public Vector3 InitialPosition;
+        public Quaternion InitialRotation;
         public NativeCoreState Desired;
         public float LastReceivedAt = -100f;
         public int AppliedMode = -1;
@@ -46,7 +48,8 @@ public sealed class NativeCoreNetwork
                 Debug.LogError("[CoreSync] コアの初期位置が重複しています: " + pair.Key);
                 continue;
             }
-            var entry = new Entry { Key = pair.Key, Core = pair.Value };
+            var entry = new Entry { Key = pair.Key, Core = pair.Value,
+                InitialPosition = pair.Value.transform.position, InitialRotation = pair.Value.transform.rotation };
             entries.Add(pair.Key, entry);
             byCore.Add(pair.Value, entry);
         }
@@ -82,7 +85,7 @@ public sealed class NativeCoreNetwork
 
     private static bool CanInteract(PlayerCoreCarrier carrier, PlayerController controller)
     {
-        if (CoopGameSession.Instance != null && !CoopGameSession.Instance.allowCorePickup) return false;
+        if (CoopGameSession.Instance != null && (!CoopGameSession.Instance.allowCorePickup || CoopGameSession.Instance.IsResetting)) return false;
         var state = carrier.GetComponent<CoopPlayerStateController>();
         return carrier.NetworkCanInteract && carrier.gameObject.activeInHierarchy &&
             !controller.isPlayerMoveStop && !controller.IsFading && !controller.isAction &&
@@ -142,6 +145,56 @@ public sealed class NativeCoreNetwork
         else return false;
         nextHostUse[state.PlayerId] = Time.unscaledTime + 0.15f;
         return true;
+    }
+
+    public bool IsRegisteredCore(Core core) => core != null && byCore.ContainsKey(core);
+
+    public CoopFallCoreSpawn[] FallSpawnPoints()
+    {
+        var result = new List<CoopFallCoreSpawn>();
+        foreach (Entry entry in entries.Values)
+        {
+            // A missing core cannot be teleported; do not partially reset the team.
+            if (entry.Core == null) return null;
+            result.Add(new CoopFallCoreSpawn { key = entry.Key, position = entry.InitialPosition, rotation = entry.InitialRotation });
+        }
+        return result.ToArray();
+    }
+    public bool CanApplyFallReset(CoopFallCoreSpawn[] targets)
+    {
+        if (targets == null) return false;
+        foreach (var target in targets)
+            if (target == null || !entries.TryGetValue(target.key ?? "", out var entry) || entry.Core == null) return false;
+        return true;
+    }
+    public void ApplyFallReset(CoopFallCoreSpawn[] targets)
+    {
+        foreach (var target in targets)
+        {
+            Entry entry = entries[target.key];
+            Core core = entry.Core;
+            core.ResetCore(); core.gameObject.SetActive(true);
+            var prediction = core.GetComponent<CoopCoreGuestPrediction>();
+            if (prediction != null) prediction.ResetPrediction();
+            var push = core.GetComponent<CoopThreadPushCore>();
+            if (push != null) push.ReleaseContact();
+            var body = core.GetComponent<Rigidbody>();
+            if (!session.IsHost) FreezeReplica(core);
+            if (body != null)
+            {
+                if (!body.isKinematic) { body.velocity = Vector3.zero; body.angularVelocity = Vector3.zero; }
+                body.position = target.position; body.rotation = target.rotation;
+            }
+            core.transform.SetPositionAndRotation(target.position, target.rotation);
+            entry.Desired = null; entry.LastReceivedAt = -100f;
+            entry.AppliedMode = -1; entry.AppliedOwner = entry.AppliedEnemy = "";
+        }
+        foreach (var pair in network.CoopPlayers)
+        {
+            if (pair.Value == null) continue;
+            var carrier = pair.Value.GetComponent<PlayerCoreCarrier>();
+            if (carrier != null) carrier.ApplyNetworkCore(null);
+        }
     }
 
     public void Tick()

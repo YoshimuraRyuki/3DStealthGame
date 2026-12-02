@@ -27,7 +27,7 @@ public sealed class CoopThreadEncirclementDetector : MonoBehaviour
     private void LateUpdate()
     {
         var session = CoopGameSession.Instance;
-        if (session != null && (!session.IsHost || !session.Ready || session.Cleared))
+        if (session != null && (!session.IsHost || !session.Ready || session.Cleared || session.IsResetting))
         { Clear(); debugStatus = !session.IsHost ? "ゲスト：判定はホスト側のみ" : "開始待ち・終了中"; return; }
         if (path == null) path = GetComponent<CoopThreadPath>();
         if (visual == null) visual = GetComponent<CoopThreadVisual>();

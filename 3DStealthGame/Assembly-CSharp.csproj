@@ -124,6 +124,7 @@
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Lobby.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadEncirclementDetector.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadLegacyVisualBridge.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.FallReset.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadPushCore.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\NameInputManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Sending.cs" />
@@ -140,11 +141,13 @@
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadLoopMath.cs" />
     <Compile Include="Assets\Scripts\Ryuki\EnemyManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\GameUIVisibilityController.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Coop\CoopGameSession.FallReset.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\GoalManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\ResultData.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\RoomSelectManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.cs" />
     <Compile Include="Assets\BTM_Assets\BTM_Items_Gems\Scripts\SimpleGemsAnim.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Coop\CoopLavaResetZone.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerFireAnimation.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\ResultManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerCombatController.cs" />

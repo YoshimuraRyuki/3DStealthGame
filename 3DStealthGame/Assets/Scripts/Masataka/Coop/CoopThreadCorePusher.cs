@@ -39,7 +39,7 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
         var session = CoopGameSession.Instance;
         debugCoreCount = CoopThreadPushCore.Active.Count;
         bool guest = session != null && !session.IsHost;
-        if (session != null && (!session.Ready || session.Cleared))
+        if (session != null && (!session.Ready || session.Cleared || session.IsResetting))
         {
             debugStatus = session.Cleared ? "終了状態のため停止" : "協力セッションのReady待ち";
             ResetHistory(); return;
@@ -166,7 +166,7 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
         return true;
     }
     private static bool Finite(Vector3 p) => !(float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z) || float.IsInfinity(p.x) || float.IsInfinity(p.y) || float.IsInfinity(p.z));
-    private void ResetHistory()
+    internal void ResetHistory()
     {
         hasHistory = false; oldPath.Clear(); contactSegments.Clear();
         foreach (var core in CoopThreadPushCore.Active) if (core != null) core.ReleaseContact();

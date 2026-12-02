@@ -45,7 +45,7 @@ public sealed class PlayerDashController : MonoBehaviour
         var state = GetComponent<CoopPlayerStateController>();
         if (state != null && (state.IsStunned || state.IsCarrying)) return true;
         var session = CoopGameSession.Instance;
-        return session != null && (!session.Ready || session.Cleared);
+        return session != null && (!session.Ready || session.Cleared || session.IsResetting);
     }
 
     public bool TryStartDash()
