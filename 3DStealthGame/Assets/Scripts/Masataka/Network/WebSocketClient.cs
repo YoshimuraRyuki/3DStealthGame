@@ -132,6 +132,12 @@ public partial class WebSocketClient : MonoBehaviour
 
 	void Update()
 	{
+        // 先に新着パケットを処理する。補間後まで待つと、相手の移動が毎回1フレーム遅れる。
+#if !UNITY_WEBGL || UNITY_EDITOR
+        if (websocket != null && websocket.State == WebSocketState.Open) websocket.DispatchMessageQueue();
+#endif
+        float remoteBlend = enableCoreCoop && isGameSceneLoaded
+            ? 1f - Mathf.Exp(-60f * Time.deltaTime) : Mathf.Clamp01(Time.deltaTime * 25f);
 		// 相手プレイヤーを補間
 		foreach (var id in targetPositions.Keys)
 		{
@@ -139,20 +145,19 @@ public partial class WebSocketClient : MonoBehaviour
 			if (!playerObjects.ContainsKey(id)) continue;
 			var obj = playerObjects[id];
 			if (obj == null) continue;
-			obj.transform.position = Vector3.Lerp(obj.transform.position, targetPositions[id], Time.deltaTime * 25f);
+			obj.transform.position = Vector3.Lerp(obj.transform.position, targetPositions[id], remoteBlend);
 			if (targetRotations.ContainsKey(id))
-				obj.transform.rotation = Quaternion.Lerp(obj.transform.rotation, targetRotations[id], Time.deltaTime * 25f);
+				obj.transform.rotation = Quaternion.Lerp(obj.transform.rotation, targetRotations[id], remoteBlend);
 		}
 
 		if (websocket != null && websocket.State == WebSocketState.Open)
 		{
-#if !UNITY_WEBGL || UNITY_EDITOR
-			websocket.DispatchMessageQueue();
-#endif
 			if (!string.IsNullOrEmpty(myId))
 			{
 				timer += Time.deltaTime;
-				if (timer >= sendInterval) { SendPosition(); timer = 0f; }
+				float moveInterval = enableCoreCoop && isGameSceneLoaded ? 0.02f : sendInterval;
+                if (timer >= moveInterval)
+                { SendPosition(); timer = Mathf.Min(timer - moveInterval, moveInterval); }
 				UpdateEnemySync();
 			}
 		}

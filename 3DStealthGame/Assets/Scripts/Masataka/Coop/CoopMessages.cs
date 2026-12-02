@@ -65,6 +65,10 @@ public enum AttackElement { Fire = 0, Water = 1 }
     public string key, owner = "", enemy = "";
     public int mode; // 0: ground, 1: player, 2: enemy
     public bool active;
+    public bool has_velocity;
+    public bool has_sample_time;
+    public float sample_time;
+    public Vector3 velocity;
     public Vector3 position;
     public Quaternion rotation;
 }
