@@ -1,9 +1,11 @@
 using UnityEngine;
 
-/// <summary>ゲストの糸押しだけを先行表示し、ホストの移動を受け取ったら予測分を消し込む。</summary>
+/// <summary>ホストの物理結果を履歴補間して表示する。ゲストの先行予測は標準で無効。</summary>
 [DisallowMultipleComponent]
 public sealed class CoopCoreGuestPrediction : MonoBehaviour
 {
+    [Tooltip("通常はオフ。ゲストの独自予測はホストとの食い違いを増やす場合があります。") ]
+    public bool enableLocalPrediction = false;
     [Min(0f)] public float maxPredictionDistance = 0.75f;
     [Min(0.05f)] public float maxSnapshotAge = 0.4f;
     [Min(0f)] public float correctionDelay = 0.10f;
@@ -13,13 +15,27 @@ public sealed class CoopCoreGuestPrediction : MonoBehaviour
     private CoopThreadPushCore pushCore;
     private Rigidbody body;
     [Header("ホスト位置の補間")]
-    [Min(0f)] public float interpolationBackTime = 0.03f;
-    [Min(0f)] public float maxExtrapolation = 0.08f;
+    [Min(0f)] public float interpolationBackTime = 0.10f;
+    [Min(0f)] public float maxExtrapolation = 0.08f; // 互換用。標準表示では外挿しない。
+    [Min(1f)] public float followSharpness = 24f;
+    [Min(0.1f)] public float maxFollowSpeed = 12f;
+    [Header("低遅延表示")]
+    public bool lowLatencyPlayback = true;
+    [Min(0f)] public float playbackDelay = 0.03f;
+    [Min(0f)] public float shortExtrapolation = 0.04f;
     private readonly CoopCoreMotionBuffer motion = new CoopCoreMotionBuffer();
     private Vector3 renderedHostPosition;
     private bool hasRenderedHostPosition, hasHostClock;
     private float hostClockOffset;
     private bool hasHostPosition;
+    [Header("同期の診断（実行中）")]
+    [SerializeField] private float debugSnapshotAge;
+    [SerializeField] private float debugReceiveInterval;
+    [SerializeField] private float debugDistanceToHost;
+    public float SnapshotAgeSeconds => debugSnapshotAge;
+    public float ReceiveIntervalSeconds => debugReceiveInterval;
+    public float DistanceToHost => debugDistanceToHost;
+    private Vector3 latestHostPosition;
     private float lastSnapshot, lastPush = -100f;
 
     private void Awake() { Cache(); }
@@ -34,7 +50,7 @@ public sealed class CoopCoreGuestPrediction : MonoBehaviour
         {
             Cache();
             var session = CoopGameSession.Instance;
-            return isActiveAndEnabled && session != null && !session.IsHost && session.Ready && !session.Cleared && !session.IsResetting &&
+            return enableLocalPrediction && isActiveAndEnabled && session != null && !session.IsHost && session.Ready && !session.Cleared && !session.IsResetting &&
                 pushCore != null && pushCore.CanPush && body != null && body.isKinematic && hasHostPosition &&
                 Time.unscaledTime - lastSnapshot <= Mathf.Max(0.05f, maxSnapshotAge);
         }
@@ -70,6 +86,8 @@ public sealed class CoopCoreGuestPrediction : MonoBehaviour
         if (reset) ResetPrediction();
         if (received)
         {
+            if (hasHostPosition) debugReceiveInterval = Mathf.Max(0f, receivedAt - lastSnapshot);
+            latestHostPosition = position;
             float timelineAt = receivedAt;
             if (hasSampleTime && !float.IsNaN(sampleTime) && !float.IsInfinity(sampleTime))
             {
@@ -82,9 +100,11 @@ public sealed class CoopCoreGuestPrediction : MonoBehaviour
                 }
                 timelineAt = sampleTime + hostClockOffset;
             }
-            bool snap = motion.Push(position, rotation, velocity, hasVelocity, timelineAt, reset);
+            bool firstSample = !hasHostPosition;
+            motion.Push(position, rotation, velocity, hasVelocity, timelineAt, reset);
             hasHostPosition = true; lastSnapshot = receivedAt;
-            if (snap)
+            // 通信の間隔・距離による履歴の切り直しでは、表示位置まで瞬間移動させない。
+            if (reset || firstSample)
             {
                 predictionOffset = Vector3.zero; hasRenderedHostPosition = false;
                 transform.SetPositionAndRotation(position, rotation);
@@ -92,8 +112,13 @@ public sealed class CoopCoreGuestPrediction : MonoBehaviour
             }
             return;
         }
+        debugSnapshotAge = hasHostPosition ? Mathf.Max(0f, Time.unscaledTime - lastSnapshot) : 0f;
+        debugDistanceToHost = (latestHostPosition - transform.position).magnitude;
         CoopCoreMotionBuffer.Pose pose; bool extrapolated;
-        if (!motion.Sample(Time.unscaledTime, interpolationBackTime, maxExtrapolation, out pose, out extrapolated)) return;
+        // 速度はホストのものだけを使用。ゲスト独自の押し予測は再開しない。
+        float delay = lowLatencyPlayback ? Mathf.Max(0f, playbackDelay) : Mathf.Max(0.10f, interpolationBackTime);
+        float extra = lowLatencyPlayback ? Mathf.Clamp(shortExtrapolation, 0f, 0.05f) : 0f;
+        if (!motion.Sample(Time.unscaledTime, delay, extra, out pose, out extrapolated)) return;
         // 受信した瞬間に予測を消すと、補間表示が追いつく前にコアが後ろへ跳ねる。
         // 実際に表示したホスト位置が進んだ分だけ、同じ向きの予測を消し込む。
         if (hasRenderedHostPosition && predictionOffset.sqrMagnitude > 0.00000001f)
@@ -108,9 +133,16 @@ public sealed class CoopCoreGuestPrediction : MonoBehaviour
         if (!CanPredict || Time.unscaledTime - lastPush > Mathf.Max(0f, correctionDelay))
             predictionOffset *= Mathf.Exp(-Mathf.Max(1f, correctionSharpness) * dt);
         if (predictionOffset.sqrMagnitude < 0.000001f) predictionOffset = Vector3.zero;
-        Vector3 move = pose.Position + predictionOffset - transform.position;
-        if (extrapolated || Time.unscaledTime - lastPush < 0.5f) move = SafeStep(move);
-        transform.position += move; transform.rotation = pose.Rotation;
+        Vector3 delta = pose.Position + predictionOffset - transform.position;
+        float sharpness = lowLatencyPlayback ? Mathf.Max(60f, followSharpness) : Mathf.Max(1f, followSharpness);
+        float blend = 1f - Mathf.Exp(-sharpness * dt);
+        Vector3 move = delta * blend;
+        // 長いフレーム停止の復帰時も、最初の1フレームで飛ばないよう時間を制限する。
+        float maxStep = Mathf.Max(0.1f, maxFollowSpeed) * Mathf.Min(dt, 1f / 30f);
+        if (move.magnitude > maxStep) move = move.normalized * maxStep;
+        // ホスト確定位置の表示をゲストのSweepで止めない。衝突はホストだけが解決する。
+        transform.position += move;
+        transform.rotation = Quaternion.Slerp(transform.rotation, pose.Rotation, blend);
         if (body != null) { body.position = transform.position; body.rotation = transform.rotation; }
     }
 

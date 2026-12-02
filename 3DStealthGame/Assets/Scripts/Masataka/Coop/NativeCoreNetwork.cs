@@ -149,16 +149,24 @@ public sealed class NativeCoreNetwork
 
     public bool IsRegisteredCore(Core core) => core != null && byCore.ContainsKey(core);
 
-    public CoopFallCoreSpawn[] FallSpawnPoints()
+    public CoopFallCoreSpawn[] FallSpawnPoints(Core only = null, bool useCheckpoint = false,
+        Vector3 checkpoint = default(Vector3), Quaternion checkpointRotation = default(Quaternion))
     {
         var result = new List<CoopFallCoreSpawn>();
         foreach (Entry entry in entries.Values)
         {
-            // A missing core cannot be teleported; do not partially reset the team.
-            if (entry.Core == null) return null;
-            result.Add(new CoopFallCoreSpawn { key = entry.Key, position = entry.InitialPosition, rotation = entry.InitialRotation });
+            if (entry.Core == null || (only != null && entry.Core != only)) continue;
+            result.Add(new CoopFallCoreSpawn { key = entry.Key,
+                position = useCheckpoint ? checkpoint : entry.InitialPosition,
+                rotation = useCheckpoint ? checkpointRotation : entry.InitialRotation });
         }
         return result.ToArray();
+    }
+    public bool IsResetTarget(Core core, CoopFallCoreSpawn[] targets)
+    {
+        if (core == null || targets == null || !byCore.TryGetValue(core, out var entry)) return false;
+        foreach (var target in targets) if (target != null && target.key == entry.Key) return true;
+        return false;
     }
     public bool CanApplyFallReset(CoopFallCoreSpawn[] targets)
     {
@@ -173,6 +181,12 @@ public sealed class NativeCoreNetwork
         {
             Entry entry = entries[target.key];
             Core core = entry.Core;
+            // Coreだけ解除すると敵のcarriedCoreが残る。既存の公開APIで両方を解除してから復帰。
+            if (core.isCarried && core.carrier != null)
+            {
+                var enemy = core.carrier.GetComponentInParent<EnemyManager>();
+                if (enemy != null) enemy.DropCarriedCore();
+            }
             core.ResetCore(); core.gameObject.SetActive(true);
             var prediction = core.GetComponent<CoopCoreGuestPrediction>();
             if (prediction != null) prediction.ResetPrediction();
@@ -193,7 +207,7 @@ public sealed class NativeCoreNetwork
         {
             if (pair.Value == null) continue;
             var carrier = pair.Value.GetComponent<PlayerCoreCarrier>();
-            if (carrier != null) carrier.ApplyNetworkCore(null);
+            if (carrier != null && IsResetTarget(carrier.NetworkHeldCore, targets)) carrier.ApplyNetworkCore(null);
         }
     }
 
@@ -413,6 +427,7 @@ public sealed class NativeCoreNetwork
         if (body == null) return;
         if (!body.isKinematic) { body.velocity = Vector3.zero; body.angularVelocity = Vector3.zero; }
         body.isKinematic = true;
+        body.interpolation = RigidbodyInterpolation.None;
         body.useGravity = false;
     }
 }

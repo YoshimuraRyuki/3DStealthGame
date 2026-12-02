@@ -3,13 +3,28 @@ using UnityEngine;
 
 public sealed partial class CoopGameSession
 {
+    [Header("チェックポイント復帰")]
+    [Min(0f)] public float checkpointHeightOffset = 0.5f;
+    [Min(0.1f)] public float checkpointPlayerSpacing = 1.2f;
+    [SerializeField] private Transform lastRespawnPoint;
+    public Transform LastRespawnPoint => lastRespawnPoint;
+    public void RegisterRespawnPoint(Transform point)
+    {
+        if (!IsHost || Cleared || IsResetting || point == null || !Finite(point.position)) return;
+        if (lastRespawnPoint == point) return;
+        lastRespawnPoint = point;
+        Debug.Log("[Checkpoint] 復帰先を登録: " + point.name);
+    }
+    private Vector3 CheckpointPosition(float side)
+    { return lastRespawnPoint.position + Vector3.up * checkpointHeightOffset +
+        lastRespawnPoint.right * (side * checkpointPlayerSpacing * 0.5f); }
     private int fallRevision;
     private float fallLockUntil, nextFallAllowedAt;
     private CoopFallResetState latestFallReset, pendingFallReset;
     public int ResetRevision => fallRevision;
     public bool IsResetting => pendingFallReset != null || Time.unscaledTime < fallLockUntil;
 
-    // Only the host's lava callbacks start a reset; ordinary contact with enemies does not.
+    // Player falls recover the team and registered cores. Release enemy ownership before moving cores.
     public bool TryResetFromLava(Collider touching, float cooldown)
     {
         if (!IsHost || !Ready || Cleared || IsResetting || touching == null ||
@@ -21,36 +36,47 @@ public sealed partial class CoopGameSession
             if (pair.Value != null && actor != null && actor.gameObject == pair.Value) knownActor = true;
         if (!knownActor && (core == null || !nativeCores.IsRegisteredCore(core))) return false;
 
+        // 敵の所持状態は敵AIに任せる。所持中コアの子Colliderが溶岩に触れても解除しない。
+        if (core != null && core.isCarried && core.carrier != null &&
+            core.carrier.GetComponentInParent<EnemyManager>() != null) return false;
+        bool playerFell = knownActor;
         var targets = new List<CoopFallPlayerSpawn>();
         foreach (var pair in network.CoopPlayers)
         {
             GameObject player = pair.Value;
-            if (player == null || !player.activeInHierarchy) continue;
+            if (!playerFell || player == null || !player.activeInHierarchy) continue;
             int number = player.CompareTag("Player1") ? 1 : (player.CompareTag("Player2") ? 2 : 0);
             Vector3 position;
-            if (number == 0 || !network.TryGetCoopSpawn(number, out position) || !Finite(position))
+            if (lastRespawnPoint != null) position = CheckpointPosition(number == 2 ? 1f : -1f);
+            else if (number == 0 || !network.TryGetCoopSpawn(number, out position) || !Finite(position))
             {
                 Debug.LogWarning("[LavaReset] プレイヤーの初期位置が未登録のため、全員の復帰を見送りました。");
                 return false;
             }
-            Quaternion rotation = network.playerPrefab != null ? network.playerPrefab.transform.rotation : Quaternion.identity;
+            Quaternion rotation = lastRespawnPoint != null ? lastRespawnPoint.rotation :
+                (network.playerPrefab != null ? network.playerPrefab.transform.rotation : Quaternion.identity);
             targets.Add(new CoopFallPlayerSpawn { id = pair.Key, position = position, rotation = rotation });
         }
-        var coreTargets = nativeCores.FallSpawnPoints();
-        if (targets.Count == 0 || coreTargets == null) return false;
+        // プレイヤー落下では全コアも復帰。コア単独の落下ではそのコアだけを戻す。
+        var coreTargets = nativeCores.FallSpawnPoints(playerFell ? null : core,
+            lastRespawnPoint != null, lastRespawnPoint != null ? CheckpointPosition(0f) : Vector3.zero,
+            lastRespawnPoint != null ? lastRespawnPoint.rotation : Quaternion.identity);
+        if ((targets.Count == 0 && (coreTargets == null || coreTargets.Length == 0)) || coreTargets == null) return false;
         var reset = new CoopFallResetState { revision = fallRevision + 1, players = targets.ToArray(), cores = coreTargets };
         pendingFallReset = reset;
         if (!TryApplyPendingFallReset()) { pendingFallReset = null; return false; }
         latestFallReset = reset; nextSnapshot = 0f;
         nextFallAllowedAt = Time.unscaledTime + Mathf.Max(0.5f, cooldown);
-        Debug.Log("[LavaReset] 全員とコアを初期位置へ復帰 revision=" + fallRevision);
+        Debug.Log("[LavaReset] " + (playerFell ? "プレイヤーとコア" : "落下コア") +
+            "を復帰 revision=" + fallRevision + " checkpoint=" + (lastRespawnPoint != null));
         return true;
     }
 
     private void ReceiveFallReset(CoopFallResetState reset)
     {
         if (IsHost || reset == null || reset.revision <= fallRevision ||
-            reset.players == null || reset.players.Length == 0 || reset.players.Length > 2 || reset.cores == null) return;
+            reset.players == null || reset.players.Length > 2 || reset.cores == null ||
+            (reset.players.Length == 0 && reset.cores.Length == 0)) return;
         var ids = new HashSet<string>();
         foreach (var player in reset.players)
             if (player == null || string.IsNullOrEmpty(player.id) || !ids.Add(player.id) ||
@@ -71,7 +97,8 @@ public sealed partial class CoopGameSession
         foreach (var target in reset.players) if (network.CoopPlayer(target.id) == null) return false;
         // All references must exist before moving anything. Guest spawn can finish after the first snapshot.
         nativeCores.ApplyFallReset(reset.cores);
-        foreach (var core in deliveryCores) if (core != null) delivery.Leave(core.GetInstanceID());
+        foreach (var core in deliveryCores)
+            if (core != null && nativeCores.IsResetTarget(core, reset.cores)) delivery.Leave(core.GetInstanceID());
         foreach (var target in reset.players)
         {
             network.ApplyFallTeleport(target.id, target.position, target.rotation);

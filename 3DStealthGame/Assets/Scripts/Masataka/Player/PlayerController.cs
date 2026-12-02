@@ -385,8 +385,9 @@ public class PlayerController : MonoBehaviour
     #region リスポーン処理
 
     // Kept for Ryuki-side callers and existing serialized events.
-    // Respawning/teleport/fade are retired; the host applies a temporary stagger.
-    public void SetRespawnPoint(Transform point) { }
+    // Checkpoints are recorded by the host. Enemy-triggered Respawn calls remain a temporary stagger.
+    public void SetRespawnPoint(Transform point)
+    { if (point != null) CoopGameSession.Instance?.RegisterRespawnPoint(point); }
     public void Respawn() { CoopGameSession.Instance?.StaggerPlayer(gameObject); }
     public void RespawnWithEffectPublic() { Respawn(); }
 

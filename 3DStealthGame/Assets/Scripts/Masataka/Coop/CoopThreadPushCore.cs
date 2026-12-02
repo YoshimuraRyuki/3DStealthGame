@@ -195,6 +195,8 @@ public sealed class CoopThreadPushCore : MonoBehaviour
         if (!CanPush || body.isKinematic) return;
         body.drag = Mathf.Max(0f, braking);
         float current = Vector3.Dot(body.velocity, normal);
+        // 糸へ向かうコア自身の速度を止める。押す加速だけだと慣性で反対側へ抜ける。
+        if (current < 0f) { body.velocity -= normal * current; current = 0f; }
         float desired = Mathf.Clamp(targetSpeed * (1f + body.drag * dt), 0f, Mathf.Max(0.1f, maxPushSpeed));
         float change = Mathf.Clamp(desired - current, 0f, Mathf.Max(0.1f, acceleration) * dt);
         if (change > 0f) body.AddForce(normal * change, ForceMode.VelocityChange);

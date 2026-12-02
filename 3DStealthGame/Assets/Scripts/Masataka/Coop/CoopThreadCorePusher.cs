@@ -29,6 +29,7 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
     private bool hasHistory;
     private readonly List<Vector3> oldPath = new List<Vector3>();
     private readonly Dictionary<CoopThreadPushCore, int> contactSegments = new Dictionary<CoopThreadPushCore, int>();
+    private readonly Dictionary<CoopThreadPushCore, Vector3> previousCoreCenters = new Dictionary<CoopThreadPushCore, Vector3>();
     private int pathRevision;
     private CoopThreadPath path;
 
@@ -63,7 +64,8 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
         { debugStatus = "壁回避経路の取得待ち"; ResetHistory(); return; }
         var points = path.Points;
         float dt = Time.fixedDeltaTime;
-        bool reset = !hasHistory || oldPath.Count != points.Count || pathRevision != path.Revision || firstRoot != previousFirst || secondRoot != previousSecond ||
+        bool sameTopology = hasHistory && oldPath.Count == points.Count && pathRevision == path.Revision;
+        bool reset = !hasHistory || firstRoot != previousFirst || secondRoot != previousSecond ||
             (a - previousA).sqrMagnitude > teleportDistance * teleportDistance ||
             (b - previousB).sqrMagnitude > teleportDistance * teleportDistance;
         bool rootsMoved = (CoopThreadPushMath.Flat(firstRoot.position - previousRootA).sqrMagnitude +
@@ -76,7 +78,7 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
         {
             CoopThreadPushCore core = CoopThreadPushCore.Active[i];
             if (core == null) continue;
-            if (!core.CanPush) { core.SetDebugStatus("対象外：所持中、Core/Rigidbody不足、または無効状態"); core.StopSimulating(); continue; }
+            if (!core.CanPush) { core.SetDebugStatus("対象外：所持中、Core/Rigidbody不足、または無効状態"); core.StopSimulating(); previousCoreCenters.Remove(core); continue; }
             CoopCoreGuestPrediction prediction = null;
             if (guest)
             {
@@ -87,9 +89,13 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
             }
             else core.ConfigureHost();
             Bounds bounds;
-            if (reset) { core.SetDebugStatus("初回・ワープ：履歴準備中"); core.ReleaseContact(); continue; }
             if (!core.TryBounds(out bounds)) { core.SetDebugStatus("有効な非Trigger Colliderなし。同じRigidbodyに属しているか確認"); core.ReleaseContact(); continue; }
             float radius = (core.radiusOverride > 0f ? core.radiusOverride : Mathf.Max(bounds.extents.x, bounds.extents.z)) + ropeRadius + Mathf.Max(0f, contactPadding);
+            Vector3 oldCenter;
+            if (!previousCoreCenters.TryGetValue(core, out oldCenter)) oldCenter = bounds.center;
+            previousCoreCenters[core] = bounds.center;
+            if (reset) { core.SetDebugStatus("初回・ワープ：履歴準備中"); core.ReleaseContact(); continue; }
+            bool coreMoved = CoopThreadPushMath.Flat(bounds.center - oldCenter).sqrMagnitude > 0.000001f;
             int priorSegment; bool hadContact = contactSegments.TryGetValue(core, out priorSegment);
             blockedBy = "";
             bool found = false; float bestGap = float.PositiveInfinity;
@@ -112,13 +118,14 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
                 Vector3 contact = CoopThreadPushMath.Closest(sa, sb, bounds.center, out t);
                 if (Mathf.Abs(contact.y - bounds.center.y) > bounds.extents.y + ropeRadius + contactPadding + heightTolerance) continue;
                 float gap = CoopThreadPushMath.Flat(bounds.center - contact).magnitude - radius;
-                Vector3 priorNormal = hadContact && priorSegment == segment ? core.ContactNormal : Vector3.zero;
-                if (!rootsMoved && priorNormal.sqrMagnitude < 0.1f) continue;
+                Vector3 priorNormal = hadContact && (priorSegment == segment || !sameTopology) ? core.ContactNormal : Vector3.zero;
+                if (!rootsMoved && !coreMoved && priorNormal.sqrMagnitude < 0.1f) continue;
                 Vector3 normal; float speed;
-                Vector3 oldA = segment == 0 ? sa - motionA : (guest ? sa : oldPath[segment]);
-                Vector3 oldB = segment + 2 == points.Count ? sb - motionB : (guest ? sb : oldPath[segment + 1]);
-                if (gap >= bestGap || !CoopThreadPushMath.Contact(oldA, oldB, sa, sb,
-                    bounds.center, radius, dt, priorNormal, out normal, out speed)) continue;
+                // 接触面の向きは実際の前回の線から取る。端点の腕振りで線が跨いだ場合も見落とさない。
+                Vector3 oldA = !guest && sameTopology ? oldPath[segment] : (segment == 0 ? sa - motionA : sa);
+                Vector3 oldB = !guest && sameTopology ? oldPath[segment + 1] : (segment + 2 == points.Count ? sb - motionB : sb);
+                if (gap >= bestGap || !CoopThreadPushMath.ContactMovingCore(oldA, oldB, sa, sb,
+                    oldCenter, bounds.center, radius, dt, priorNormal, out normal, out speed)) continue;
                 blockedBy = "";
                 if (!Visible(sa, contact, core) || !Visible(sb, contact, core)) continue;
                 found = true; bestGap = gap; chosenNormal = normal; chosenContact = contact;
@@ -180,7 +187,7 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
     private static bool Finite(Vector3 p) => !(float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z) || float.IsInfinity(p.x) || float.IsInfinity(p.y) || float.IsInfinity(p.z));
     internal void ResetHistory()
     {
-        hasHistory = false; oldPath.Clear(); contactSegments.Clear();
+        hasHistory = false; oldPath.Clear(); contactSegments.Clear(); previousCoreCenters.Clear();
         foreach (var core in CoopThreadPushCore.Active) if (core != null) core.ReleaseContact();
     }
     private void OnDisable()

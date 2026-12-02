@@ -9,7 +9,8 @@ public sealed partial class CoopGameSession : MonoBehaviour
 {
     public static CoopGameSession Instance { get; private set; }
     [Header("ルール調整")]
-    [Min(0.02f)] public float snapshotInterval = 0.05f;
+    [Min(0.02f)] public float snapshotInterval = 0.02f;
+    public bool fastCoreSync = true;
     [Min(0f)] public float staggerSeconds = 1.5f;
     [Min(0f)] public float staggerRecoverySeconds = 1f;
     public bool Cleared { get; private set; }
@@ -188,7 +189,9 @@ public sealed partial class CoopGameSession : MonoBehaviour
         }
         if (Time.time >= nextSnapshot)
         {
-            nextSnapshot = Time.time + snapshotInterval;
+            // 旧Inspector値0.05でも運搬中は20msを上限にし、送信間隔の積み残しを保つ。
+            float interval = fastCoreSync ? 0.02f : Mathf.Max(0.02f, snapshotInterval);
+            nextSnapshot = Mathf.Max(Time.time, nextSnapshot + interval);
             recentImpacts.RemoveAll(impact => impact.expiresAt < Time.time);
             network.SendCoop(new CoopState {
                 session_id = sessionId, sequence = ++sequence, cleared = Cleared,

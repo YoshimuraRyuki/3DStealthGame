@@ -61,7 +61,8 @@ internal sealed class CoopCoreMotionBuffer
         result = samples[samples.Count - 1];
         float extra = Mathf.Clamp(at - result.Time, 0f, Mathf.Max(0f, maxExtrapolation));
         Vector3 step = result.Velocity * extra;
-        if (step.sqrMagnitude > 0.36f) step = step.normalized * 0.6f;
+        // 短い外挿でも、壁際・停止直後に先へ進みすぎない。
+        if (step.sqrMagnitude > 0.0225f) step = step.normalized * 0.15f;
         result.Position += step; extrapolated = extra > 0f;
         return true;
     }
