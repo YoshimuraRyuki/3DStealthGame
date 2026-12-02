@@ -202,7 +202,7 @@ public class ElementGenerator : MonoBehaviour
         floorPrefab = (GameObject)Resources.Load("Prefabs/Ryuki/FloorPrefab");
 
         // ÉRÉAê∂ê¨
-        coresList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/Core");
+        coresList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/Crown");
 
         // ÉSÅ[Éã
         goalObjects = (GameObject)Resources.Load("Prefabs/Ryuki/Goal");
@@ -548,7 +548,12 @@ public class ElementGenerator : MonoBehaviour
                         Instantiate(coresList[0], pos + Vector3.up * 0.5f, Quaternion.identity);
                         map[x, y] = "1";
                         break;
-                }
+
+					case MapObjectType.Goal: // ÉSÅ[Éã
+						Instantiate(goalObjects, pos + Vector3.up * 0.5f, Quaternion.identity);
+						map[x, y] = "1";
+						break;
+				}
             }
         }
     }
