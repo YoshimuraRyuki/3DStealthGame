@@ -145,6 +145,7 @@
     <Compile Include="Assets\Scripts\Masataka\Managers\GoalManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\ResultData.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\RoomSelectManager.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Coop\CoopCoreMotionBuffer.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.cs" />
     <Compile Include="Assets\BTM_Assets\BTM_Items_Gems\Scripts\SimpleGemsAnim.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopLavaResetZone.cs" />

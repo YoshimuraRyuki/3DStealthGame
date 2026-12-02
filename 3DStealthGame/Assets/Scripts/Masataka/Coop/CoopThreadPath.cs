@@ -34,6 +34,36 @@ public sealed class CoopThreadPath : MonoBehaviour
     private Transform oldFirst, oldSecond;
     private Vector3 oldStart, oldEnd;
     private bool hadPath;
+    private struct TargetSample
+    {
+        internal CoopThreadWrapTarget Target;
+        internal Vector3 Center;
+        internal float Radius, HalfHeight;
+        internal int Sides;
+    }
+    private readonly List<TargetSample> targetSamples = new List<TargetSample>();
+    private readonly Dictionary<int, BoxCollider> trackedWalls = new Dictionary<int, BoxCollider>();
+    private bool TargetsUnchanged()
+    {
+        if (!wrapTargets) return true;
+        var active = CoopThreadWrapTarget.Active;
+        if (active.Count != targetSamples.Count) return false;
+        for (int i = 0; i < active.Count; i++)
+        {
+            var target = active[i]; var sample = targetSamples[i];
+            if (target == null || target != sample.Target || (target.WorldCenter - sample.Center).sqrMagnitude > 0.00000001f ||
+                target.radius != sample.Radius || target.sides != sample.Sides || target.halfHeight != sample.HalfHeight) return false;
+        }
+        return true;
+    }
+    private void CacheTargets()
+    {
+        targetSamples.Clear();
+        foreach (var target in CoopThreadWrapTarget.Active)
+            if (target != null) targetSamples.Add(new TargetSample { Target = target, Center = target.WorldCenter,
+                Radius = target.radius, HalfHeight = target.halfHeight, Sides = target.sides });
+    }
+
     private int lastFrame = -1;
     private void OnEnable()
     {
@@ -43,7 +73,7 @@ public sealed class CoopThreadPath : MonoBehaviour
             gameObject.AddComponent<CoopThreadEncirclementDetector>();
     }
     private void OnDisable() { if (Active == this) Active = null; ResetPath(); }
-    public void ResetPath() { solver.Reset(); IsValid = HasEndpoints = hadPath = false; lastFrame = -1; cornerCount = wrapTargetCount = 0; routedLength = 0f; }
+    public void ResetPath() { solver.Reset(); trackedWalls.Clear(); targetSamples.Clear(); IsValid = HasEndpoints = hadPath = false; lastFrame = -1; cornerCount = wrapTargetCount = 0; routedLength = 0f; }
     public bool Refresh()
     {
         if (visual == null) visual = GetComponent<CoopThreadVisual>();
@@ -52,10 +82,11 @@ public sealed class CoopThreadPath : MonoBehaviour
         { ResetPath(); debugStatus = "両端の手を取得できていない"; return false; }
         Vector3 a = first.position, b = second.position;
         if (!Finite(a) || !Finite(b)) { ResetPath(); debugStatus = "端点の座標が不正"; return false; }
-        // 敵は端点が静止していても動く。対象がある間は端点だけを見たキャッシュを使わない。
-        if (wrapTargetCount == 0 && (!wrapTargets || CoopThreadWrapTarget.Active.Count == 0) && hadPath && IsValid && lastFrame == Time.frameCount && oldFirst == first && oldSecond == second &&
-            (a - oldStart).sqrMagnitude == 0f && (b - oldEnd).sqrMagnitude == 0f) return true;
-        lastFrame = Time.frameCount;
+        // 同じフレームの長さ制限・押し判定・描画で同じ経路を何度も解かない。
+        // 敵が動いた/形状が変わった場合は、端点が静止していても再計算する。
+        if (hadPath && IsValid && lastFrame == Time.frameCount && oldFirst == first && oldSecond == second &&
+            (a - oldStart).sqrMagnitude == 0f && (b - oldEnd).sqrMagnitude == 0f && TargetsUnchanged()) return true;
+        lastFrame = Time.frameCount; CacheTargets();
         if (hadPath && (oldFirst != first || oldSecond != second || (a - oldStart).sqrMagnitude > 9f || (b - oldEnd).sqrMagnitude > 9f)) solver.Reset();
         HasEndpoints = true; oldFirst = first; oldSecond = second;
         oldStart = a; oldEnd = b; hadPath = true;
@@ -79,6 +110,14 @@ public sealed class CoopThreadPath : MonoBehaviour
                 if (box.bounds.max.y <= center.y + 0.01f || box.bounds.min.y >= center.y - 0.01f) continue;
                 candidates.Add(box);
             }
+            foreach (var pair in trackedWalls)
+            {
+                var box = pair.Value;
+                if (box == null || !box.enabled || !box.gameObject.activeInHierarchy || box.isTrigger ||
+                    !solver.HasPinsFor(pair.Key) || candidates.Contains(box) ||
+                    box.bounds.max.y <= center.y + 0.01f || box.bounds.min.y >= center.y - 0.01f) continue;
+                candidates.Add(box);
+            }
             candidates.Sort((x, y) =>
             {
                 int n = x.bounds.center.x.CompareTo(y.bounds.center.x);
@@ -88,6 +127,7 @@ public sealed class CoopThreadPath : MonoBehaviour
             });
             if (candidates.Count > maxWalls)
             { IsValid = false; debugStatus = "壁が探索上限を超えた：Wall LayersかMax Wallsを調整"; return false; }
+            trackedWalls.Clear();
             foreach (var box in candidates)
             {
                 Vector3 c = box.transform.TransformPoint(box.center);
@@ -100,13 +140,16 @@ public sealed class CoopThreadPath : MonoBehaviour
                 Vector3 e0 = corners[1] - corners[0], e1 = corners[2] - corners[1];
                 if (e0.x * e1.z - e0.z * e1.x < 0f) System.Array.Reverse(corners);
                 walls.Add(new CoopThreadPathSolver.Wall(box.GetInstanceID(), corners));
+                trackedWalls[box.GetInstanceID()] = box;
             }
         }
         if (wrapTargets)
         {
             foreach (var target in CoopThreadWrapTarget.Active)
             {
-                if (target == null || !target.InRange(a, b, searchMargin)) continue;
+                if (target == null || !target.isActiveAndEnabled || !target.gameObject.activeInHierarchy) continue;
+                // 巻き付き済みの相手は、端点同士の直線から離れても勝手に消さない。
+                if (!target.InRange(a, b, searchMargin) && !solver.HasPinsFor(target.GetInstanceID())) continue;
                 walls.Add(target.Build((a.y + b.y) * 0.5f, cornerClearance));
                 wrapTargetCount++;
             }

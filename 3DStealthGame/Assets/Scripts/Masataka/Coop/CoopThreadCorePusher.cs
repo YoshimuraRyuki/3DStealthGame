@@ -93,6 +93,16 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
             int priorSegment; bool hadContact = contactSegments.TryGetValue(core, out priorSegment);
             blockedBy = "";
             bool found = false; float bestGap = float.PositiveInfinity;
+            // 腕振りの前後差を糸の移動速度にしない。ゲストは自分の移動分だけを先行予測する。
+            Vector3 motionA = CoopThreadPushMath.Flat(firstRoot.position - previousRootA);
+            Vector3 motionB = CoopThreadPushMath.Flat(secondRoot.position - previousRootB);
+            if (guest)
+            {
+                var firstPlayer = firstRoot.GetComponent<PlayerController>();
+                var secondPlayer = secondRoot.GetComponent<PlayerController>();
+                if (firstPlayer == null || !firstPlayer.isLocalPlayer) motionA = Vector3.zero;
+                if (secondPlayer == null || !secondPlayer.isLocalPlayer) motionB = Vector3.zero;
+            }
             Vector3 chosenNormal = Vector3.zero, chosenContact = Vector3.zero;
             float chosenSpeed = 0f; int chosenSegment = -1;
             for (int segment = 0; segment + 1 < points.Count; segment++)
@@ -105,7 +115,9 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
                 Vector3 priorNormal = hadContact && priorSegment == segment ? core.ContactNormal : Vector3.zero;
                 if (!rootsMoved && priorNormal.sqrMagnitude < 0.1f) continue;
                 Vector3 normal; float speed;
-                if (gap >= bestGap || !CoopThreadPushMath.Contact(oldPath[segment], oldPath[segment + 1], sa, sb,
+                Vector3 oldA = segment == 0 ? sa - motionA : (guest ? sa : oldPath[segment]);
+                Vector3 oldB = segment + 2 == points.Count ? sb - motionB : (guest ? sb : oldPath[segment + 1]);
+                if (gap >= bestGap || !CoopThreadPushMath.Contact(oldA, oldB, sa, sb,
                     bounds.center, radius, dt, priorNormal, out normal, out speed)) continue;
                 blockedBy = "";
                 if (!Visible(sa, contact, core) || !Visible(sb, contact, core)) continue;

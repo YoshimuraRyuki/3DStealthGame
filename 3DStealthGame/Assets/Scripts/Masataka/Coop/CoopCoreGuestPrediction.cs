@@ -12,7 +12,13 @@ public sealed class CoopCoreGuestPrediction : MonoBehaviour
     public Vector3 PredictionOffset => predictionOffset;
     private CoopThreadPushCore pushCore;
     private Rigidbody body;
-    private Vector3 hostPosition;
+    [Header("ホスト位置の補間")]
+    [Min(0f)] public float interpolationBackTime = 0.03f;
+    [Min(0f)] public float maxExtrapolation = 0.08f;
+    private readonly CoopCoreMotionBuffer motion = new CoopCoreMotionBuffer();
+    private Vector3 renderedHostPosition;
+    private bool hasRenderedHostPosition, hasHostClock;
+    private float hostClockOffset;
     private bool hasHostPosition;
     private float lastSnapshot, lastPush = -100f;
 
@@ -34,7 +40,7 @@ public sealed class CoopCoreGuestPrediction : MonoBehaviour
         }
     }
     public void ResetPrediction()
-    { predictionOffset = Vector3.zero; hasHostPosition = false; lastPush = -100f; }
+    { predictionOffset = Vector3.zero; hasHostPosition = hasRenderedHostPosition = hasHostClock = false; lastPush = -100f; motion.Clear(); }
 
     internal bool Push(Vector3 normal, float speed, float penetration, float dt)
     {
@@ -57,43 +63,55 @@ public sealed class CoopCoreGuestPrediction : MonoBehaviour
         return true;
     }
 
-    internal void FollowHost(Vector3 position, Quaternion rotation, bool received, bool reset, float receivedAt)
+    internal void FollowHost(Vector3 position, Quaternion rotation, bool received, bool reset, float receivedAt,
+        Vector3 velocity = default(Vector3), bool hasVelocity = false, float sampleTime = 0f, bool hasSampleTime = false)
     {
         Cache();
         if (reset) ResetPrediction();
-        if (!hasHostPosition)
-        { hostPosition = position; hasHostPosition = true; }
-        lastSnapshot = receivedAt;
         if (received)
         {
-            Vector3 change = CoopThreadPushMath.Flat(position - hostPosition);
-            if ((position - hostPosition).sqrMagnitude > 2.25f)
+            float timelineAt = receivedAt;
+            if (hasSampleTime && !float.IsNaN(sampleTime) && !float.IsInfinity(sampleTime))
             {
-                ResetPrediction(); hasHostPosition = true;
-                transform.position = position;
-                if (body != null) body.position = position;
+                float observedOffset = receivedAt - sampleTime;
+                if (!hasHostClock) { hostClockOffset = observedOffset; hasHostClock = true; }
+                else if (observedOffset < hostClockOffset)
+                {
+                    motion.ShiftTime(observedOffset - hostClockOffset);
+                    hostClockOffset = observedOffset;
+                }
+                timelineAt = sampleTime + hostClockOffset;
             }
-            else if (predictionOffset.sqrMagnitude > 0.00000001f)
+            bool snap = motion.Push(position, rotation, velocity, hasVelocity, timelineAt, reset);
+            hasHostPosition = true; lastSnapshot = receivedAt;
+            if (snap)
             {
-                Vector3 direction = predictionOffset.normalized;
-                float acknowledged = Mathf.Clamp(Vector3.Dot(change, direction), 0f, predictionOffset.magnitude);
-                predictionOffset -= direction * acknowledged;
+                predictionOffset = Vector3.zero; hasRenderedHostPosition = false;
+                transform.SetPositionAndRotation(position, rotation);
+                if (body != null) { body.position = position; body.rotation = rotation; }
             }
-            hostPosition = position;
             return;
         }
+        CoopCoreMotionBuffer.Pose pose; bool extrapolated;
+        if (!motion.Sample(Time.unscaledTime, interpolationBackTime, maxExtrapolation, out pose, out extrapolated)) return;
+        // 受信した瞬間に予測を消すと、補間表示が追いつく前にコアが後ろへ跳ねる。
+        // 実際に表示したホスト位置が進んだ分だけ、同じ向きの予測を消し込む。
+        if (hasRenderedHostPosition && predictionOffset.sqrMagnitude > 0.00000001f)
+        {
+            Vector3 change = CoopThreadPushMath.Flat(pose.Position - renderedHostPosition);
+            Vector3 direction = predictionOffset.normalized;
+            float acknowledged = Mathf.Clamp(Vector3.Dot(change, direction), 0f, predictionOffset.magnitude);
+            predictionOffset -= direction * acknowledged;
+        }
+        renderedHostPosition = pose.Position; hasRenderedHostPosition = true;
         float dt = Mathf.Max(0f, Time.unscaledDeltaTime);
         if (!CanPredict || Time.unscaledTime - lastPush > Mathf.Max(0f, correctionDelay))
             predictionOffset *= Mathf.Exp(-Mathf.Max(1f, correctionSharpness) * dt);
         if (predictionOffset.sqrMagnitude < 0.000001f) predictionOffset = Vector3.zero;
-        Vector3 target = position + predictionOffset;
-        Vector3 move = (target - transform.position) * (1f - Mathf.Exp(-60f * dt));
-        // 予測とその直後の補正は壁・プレイヤーを掃引して、壁を押し抜かない。
-        // 予測終了後は確定したホスト位置へ通常追従し、相違が永久に残るのを防ぐ。
-        if (Time.unscaledTime - lastPush < 0.5f) move = SafeStep(move);
-        transform.position += move;
-        transform.rotation = Quaternion.Slerp(transform.rotation, rotation, 1f - Mathf.Exp(-60f * dt));
-        if (body != null) body.position = transform.position;
+        Vector3 move = pose.Position + predictionOffset - transform.position;
+        if (extrapolated || Time.unscaledTime - lastPush < 0.5f) move = SafeStep(move);
+        transform.position += move; transform.rotation = pose.Rotation;
+        if (body != null) { body.position = transform.position; body.rotation = transform.rotation; }
     }
 
     private Vector3 SafeStep(Vector3 step)

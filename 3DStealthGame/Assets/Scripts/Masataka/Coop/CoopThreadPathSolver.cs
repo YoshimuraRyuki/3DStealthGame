@@ -18,6 +18,9 @@ internal sealed class CoopThreadPathSolver
     private readonly List<Pin> pins = new List<Pin>();
     private readonly List<Vector3> points = new List<Vector3>();
     internal IReadOnlyList<Vector3> Points => points;
+    internal bool HasPinsFor(int wallId)
+    { foreach (var pin in pins) if (pin.Wall == wallId) return true; return false; }
+
     internal int Revision { get; private set; }
     internal void Reset() { if (pins.Count > 0) Revision++; pins.Clear(); points.Clear(); }
     private static float Cross(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;

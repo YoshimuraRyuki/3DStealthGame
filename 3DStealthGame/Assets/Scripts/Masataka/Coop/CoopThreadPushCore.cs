@@ -47,6 +47,7 @@ public sealed class CoopThreadPushCore : MonoBehaviour
     private float oldDrag, oldAngularDrag, oldDepenetration;
     private RigidbodyConstraints oldConstraints;
     private CollisionDetectionMode oldCollision;
+    private RigidbodyInterpolation oldInterpolation;
     internal Vector3 ContactNormal;
     private sealed class CollisionPair
     {
@@ -179,12 +180,14 @@ public sealed class CoopThreadPushCore : MonoBehaviour
         oldDrag = body.drag; oldAngularDrag = body.angularDrag; oldGravity = body.useGravity;
         oldKinematic = body.isKinematic;
         oldConstraints = body.constraints; oldCollision = body.collisionDetectionMode;
+        oldInterpolation = body.interpolation;
         oldDepenetration = body.maxDepenetrationVelocity; configured = true;
         // Rigidbodyが壁・床との衝突を解決する。Transformで押し抜かない。
         body.isKinematic = false; body.useGravity = true;
         body.drag = Mathf.Max(0f, braking); body.angularDrag = 8f;
         if (freezeRotation) body.constraints |= RigidbodyConstraints.FreezeRotation;
         body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
         body.maxDepenetrationVelocity = 3f;
     }
     internal void Push(Vector3 normal, float targetSpeed, float dt)
@@ -219,6 +222,7 @@ public sealed class CoopThreadPushCore : MonoBehaviour
         if (!configured || body == null) return;
         body.drag = oldDrag; body.angularDrag = oldAngularDrag; body.constraints = oldConstraints;
         body.collisionDetectionMode = oldCollision; body.maxDepenetrationVelocity = oldDepenetration;
+        body.interpolation = oldInterpolation;
         // ゲストの同期用Kinematic状態・所持状態には手を出さない。
         var session = CoopGameSession.Instance;
         if ((session == null || session.IsHost) && core != null && !core.isCarried)

@@ -261,6 +261,17 @@ public sealed class NativeCoreNetwork
                     }
                 }
             }
+            if (core != null && state.mode == 0 && !core.isCarried)
+            {
+                var body = core.GetComponent<Rigidbody>();
+                if (body != null && !body.isKinematic)
+                {
+                    // Transformは描画用補間で過去の位置になる場合がある。
+                    state.position = body.position; state.rotation = body.rotation;
+                    state.velocity = body.velocity; state.has_velocity = true;
+                    state.sample_time = Time.unscaledTime; state.has_sample_time = true;
+                }
+            }
             states.Add(state);
         }
         return states.ToArray();
@@ -271,6 +282,8 @@ public sealed class NativeCoreNetwork
     {
         if (state == null || string.IsNullOrEmpty(state.key) || state.mode < 0 || state.mode > 2 ||
             (state.mode == 1 && string.IsNullOrEmpty(state.owner)) || (state.mode == 2 && string.IsNullOrEmpty(state.enemy))) return false;
+        if (state.has_sample_time && !Finite(state.sample_time)) return false;
+        if (state.has_velocity && (!Finite(state.velocity.x) || !Finite(state.velocity.y) || !Finite(state.velocity.z))) return false;
         Vector3 p = state.position;
         Quaternion q = state.rotation;
         return Finite(p.x) && Finite(p.y) && Finite(p.z) && Finite(q.x) && Finite(q.y) && Finite(q.z) && Finite(q.w) &&
@@ -326,6 +339,7 @@ public sealed class NativeCoreNetwork
             if (core == null || state == null) continue;
             if (core.gameObject.activeSelf != state.active) core.gameObject.SetActive(state.active);
             var prediction = core.GetComponent<CoopCoreGuestPrediction>();
+            if (prediction == null && state.mode == 0 && state.active) prediction = core.gameObject.AddComponent<CoopCoreGuestPrediction>();
             bool changed = entry.AppliedMode != state.mode || entry.AppliedOwner != state.owner || entry.AppliedEnemy != state.enemy;
             if (prediction != null && (changed || state.mode != 0 || !state.active)) prediction.ResetPrediction();
             if (changed && (core.isCarried || core.transform.parent != null))
@@ -378,7 +392,7 @@ public sealed class NativeCoreNetwork
                     core.transform.rotation = state.rotation;
                 }
                 if (prediction != null && prediction.isActiveAndEnabled)
-                    prediction.FollowHost(state.position, state.rotation, received, resetFree, entry.LastReceivedAt);
+                    prediction.FollowHost(state.position, state.rotation, received, resetFree, entry.LastReceivedAt, state.velocity, state.has_velocity, state.sample_time, state.has_sample_time);
                 else if (!resetFree && !received)
                 {
                     float blend = 1f - Mathf.Exp(-60f * Time.unscaledDeltaTime);
