@@ -65,6 +65,7 @@ public class ElementGenerator : MonoBehaviour
         Player1 = 6,
         Player2 = 7,
         Core = 8,
+        Respawn = 10,
     }
 
     // ƒƒ“ƒo•Ï”‚Æ‚µ‚Ä’Ç‰Á
@@ -553,7 +554,12 @@ public class ElementGenerator : MonoBehaviour
 						Instantiate(goalObjects, pos + Vector3.up * 0.5f, Quaternion.identity);
 						map[x, y] = "1";
 						break;
-				}
+
+                    case MapObjectType.Respawn: // ƒS[ƒ‹
+                        Instantiate(respawnPointsList[0], pos + Vector3.up * 0.5f, Quaternion.identity);
+                        map[x, y] = "1";
+                        break;
+                }
             }
         }
     }

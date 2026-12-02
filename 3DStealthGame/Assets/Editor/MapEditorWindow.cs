@@ -21,6 +21,7 @@ public class MapEditorWindow : EditorWindow
         Player2 = 7,         // プレイヤー2
         Core = 8,            // コア
         Hole = 9,            // ホール
+        Respawn = 10,        // リスポーン
     }
 
     #endregion
@@ -262,7 +263,8 @@ public class MapEditorWindow : EditorWindow
             case "6": return new Color(0.2f, 0.6f, 1.0f, 1.0f);     // 6: プレイヤー1 (青)
             case "7": return new Color(0.2f, 0.9f, 0.3f, 1.0f);     // 7: プレイヤー2 (緑)
             case "8": return new Color(0.9f, 0.8f, 0.2f, 1.0f);     // 8: コア (黄色)
-            case "9": return new Color(1.0f, 0.2f, 0.2f, 1.0f);    // 9: 穴
+            case "9": return new Color(1.0f, 0.2f, 0.2f, 1.0f);     // 9: 穴
+            case "10": return new Color(0.5f, 1.0f, 0.0f, 1.0f);    // 10: リスポーン
             default: return Color.white;
         }
     }

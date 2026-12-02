@@ -134,8 +134,8 @@
     <Compile Include="Assets\Scripts\Masataka\Managers\PlayMetrics.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\EnergyProjectile.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\SoundManager.cs" />
-    <Compile Include="Assets\Scripts\Masataka\Coop\CoreDeliveryProgress.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.NativeCore.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Coop\CoreDeliveryProgress.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadVisual.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\EnemyHealth.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadLoopMath.cs" />
@@ -149,8 +149,8 @@
     <Compile Include="Assets\BTM_Assets\BTM_Items_Gems\Scripts\SimpleGemsAnim.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopLavaResetZone.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerFireAnimation.cs" />
-    <Compile Include="Assets\Scripts\Masataka\Managers\ResultManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerCombatController.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Managers\ResultManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\ReturnToTitle.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.PlayerSync.cs" />
     <Compile Include="Assets\Scripts\Masataka\StaminaAbsorbEffect.cs" />
@@ -1073,16 +1073,16 @@
       <HintPath>Library\ScriptAssemblies\Unity.VisualScripting.Core.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>Library\ScriptAssemblies\UnityEngine.UI.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="Unity.VisualScripting.Core.Editor">
       <HintPath>Library\ScriptAssemblies\Unity.VisualScripting.Core.Editor.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.Rider.Editor">
       <HintPath>Library\ScriptAssemblies\Unity.Rider.Editor.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="UnityEngine.UI">
-      <HintPath>Library\ScriptAssemblies\UnityEngine.UI.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.2D.Sprite.Editor">
@@ -1129,10 +1129,6 @@
       <HintPath>Library\ScriptAssemblies\Unity.Performance.Profile-Analyzer.Editor.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Unity.RenderPipelines.Core.ShaderLibrary">
-      <HintPath>Library\ScriptAssemblies\Unity.RenderPipelines.Core.ShaderLibrary.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
     <Reference Include="Unity.TestTools.CodeCoverage.Editor">
       <HintPath>Library\ScriptAssemblies\Unity.TestTools.CodeCoverage.Editor.dll</HintPath>
       <Private>False</Private>
@@ -1147,6 +1143,10 @@
     </Reference>
     <Reference Include="Unity.AI.Navigation.Updater">
       <HintPath>Library\ScriptAssemblies\Unity.AI.Navigation.Updater.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Unity.RenderPipelines.Core.ShaderLibrary">
+      <HintPath>Library\ScriptAssemblies\Unity.RenderPipelines.Core.ShaderLibrary.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.VisualScripting.State.Editor">
