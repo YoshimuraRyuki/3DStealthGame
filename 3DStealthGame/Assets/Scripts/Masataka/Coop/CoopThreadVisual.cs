@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// <summary>描画専用の糸。プレイヤー移動、衝突、ダメージ、通信を操作しない。</summary>
+/// <summary>共有経路を手と手の間に描画する糸。壁回避経路はCoopThreadPathが管理する。</summary>
 [DisallowMultipleComponent, DefaultExecutionOrder(500)]
 public sealed class CoopThreadVisual : MonoBehaviour
 {
@@ -16,7 +16,7 @@ public sealed class CoopThreadVisual : MonoBehaviour
     [SerializeField] private HumanBodyBones secondHand = HumanBodyBones.RightHand;
     [Header("見た目")]
     [SerializeField, Min(0.001f)] private float width = 0.035f;
-    [SerializeField] private Color color = new Color(1f, 0.80f, 0.43f, 1f);
+    [SerializeField] private Color color = new Color(1f, 0.27f, 0.23f, 1f);
     [SerializeField] private Material material;
     [SerializeField, Range(8, 64)] private int segments = 32;
     [Header("描画用のたるみ（移動できる距離とは無関係）")]
@@ -36,6 +36,30 @@ public sealed class CoopThreadVisual : MonoBehaviour
     private float nextSearch, phase;
     private bool settled, warnedTags, warnedShader;
     public bool IsDrawing => line != null && line.enabled && isActiveAndEnabled;
+    private Object pushPreviewOwner;
+    private CoopThreadPath path;
+    public bool SuppressLegacyLine => IsDrawing || (isActiveAndEnabled && path != null && path.HasEndpoints);
+    private void Awake()
+    {
+        path = GetComponent<CoopThreadPath>();
+        if (path == null) path = gameObject.AddComponent<CoopThreadPath>();
+    }
+
+    public bool TryGetEndpoints(out Transform first, out Transform second)
+    {
+        ResolvePlayers();
+        first = firstPoint != null ? firstPoint : (autoFindPlayers ? autoFirst : null);
+        second = secondPoint != null ? secondPoint : (autoFindPlayers ? autoSecond : null);
+        return first != null && second != null && first != second &&
+            first.gameObject.activeInHierarchy && second.gameObject.activeInHierarchy;
+    }
+    // 試作中は描画を直線に合わせる。Inspectorに保存した揺れ・たるみ設定は残す。
+    public void SetPushPreview(Object owner, bool active)
+    {
+        if (active) pushPreviewOwner = owner;
+        else if (pushPreviewOwner == owner) pushPreviewOwner = null;
+        settled = false;
+    }
 
     // 動的生成側から呼ぶ場合用。接続先を渡すだけで、移動や判定は変更しない。
     public void SetEndpoints(Transform first, Transform second)
@@ -57,12 +81,22 @@ public sealed class CoopThreadVisual : MonoBehaviour
         if (!EnsureRenderer()) return;
         Vector3 start = a.position, end = b.position;
         if (!Finite(start) || !Finite(end)) { Hide(); return; }
+        if (path != null && path.isActiveAndEnabled)
+        {
+            if (!path.Refresh()) { Hide(); return; }
+            line.positionCount = path.Points.Count;
+            for (int i = 0; i < path.Points.Count; i++) line.SetPosition(i, path.Points[i]);
+            line.widthMultiplier = Mathf.Max(0.001f, width);
+            line.startColor = line.endColor = color; line.enabled = true;
+            settled = false; return;
+        }
         int count = Mathf.Clamp(segments, 8, 64) + 1;
         if (positions == null || positions.Length != count)
         {
             positions = new Vector3[count]; velocities = new Vector3[count];
             line.positionCount = count; settled = false;
         }
+        line.positionCount = count;
         // 生成直後・ワープ・接続先変更で長い残像を引かない。
         if ((start - previousFirst).sqrMagnitude > 9f || (end - previousSecond).sqrMagnitude > 9f)
             settled = false;
@@ -71,9 +105,10 @@ public sealed class CoopThreadVisual : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             float t = i / (float)(count - 1);
+            bool pushing = pushPreviewOwner != null;
             Vector3 target = Sample(start, end, t, Mathf.Max(0f, visualLength),
-                Mathf.Max(0f, maxSag), Mathf.Max(0f, sway), phase);
-            if (!settled || i == 0 || i == count - 1)
+                pushing ? 0f : Mathf.Max(0f, maxSag), pushing ? 0f : Mathf.Max(0f, sway), phase);
+            if (pushing || !settled || i == 0 || i == count - 1)
             { positions[i] = target; velocities[i] = Vector3.zero; }
             else if (dt > 0f)
                 positions[i] = Vector3.SmoothDamp(positions[i], target, ref velocities[i],

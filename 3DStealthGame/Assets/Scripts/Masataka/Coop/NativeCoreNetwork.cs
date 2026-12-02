@@ -10,6 +10,7 @@ public sealed class NativeCoreNetwork
         public string Key;
         public Core Core;
         public NativeCoreState Desired;
+        public float LastReceivedAt = -100f;
         public int AppliedMode = -1;
         public string AppliedOwner = "", AppliedEnemy = "";
     }
@@ -81,6 +82,7 @@ public sealed class NativeCoreNetwork
 
     private static bool CanInteract(PlayerCoreCarrier carrier, PlayerController controller)
     {
+        if (CoopGameSession.Instance != null && !CoopGameSession.Instance.allowCorePickup) return false;
         var state = carrier.GetComponent<CoopPlayerStateController>();
         return carrier.NetworkCanInteract && carrier.gameObject.activeInHierarchy &&
             !controller.isPlayerMoveStop && !controller.IsFading && !controller.isAction &&
@@ -239,6 +241,7 @@ public sealed class NativeCoreNetwork
             if (!Valid(state) || !keys.Add(state.key) || !entries.TryGetValue(state.key, out var entry)) continue;
             if (state.mode == 1 && !owners.Add(state.owner)) continue;
             entry.Desired = state;
+            entry.LastReceivedAt = Time.unscaledTime;
         }
         ApplyDesired(true);
     }
@@ -269,7 +272,9 @@ public sealed class NativeCoreNetwork
             NativeCoreState state = entry.Desired;
             if (core == null || state == null) continue;
             if (core.gameObject.activeSelf != state.active) core.gameObject.SetActive(state.active);
+            var prediction = core.GetComponent<CoopCoreGuestPrediction>();
             bool changed = entry.AppliedMode != state.mode || entry.AppliedOwner != state.owner || entry.AppliedEnemy != state.enemy;
+            if (prediction != null && (changed || state.mode != 0 || !state.active)) prediction.ResetPrediction();
             if (changed && (core.isCarried || core.transform.parent != null))
             {
                 core.ResetCore();
@@ -312,15 +317,18 @@ public sealed class NativeCoreNetwork
             }
             else
             {
-                if (changed || core.isCarried || core.transform.parent != null)
+                bool resetFree = changed || core.isCarried || core.transform.parent != null;
+                if (resetFree)
                 {
                     core.ResetCore();
                     core.transform.position = state.position;
                     core.transform.rotation = state.rotation;
                 }
-                else if (!received)
+                if (prediction != null && prediction.isActiveAndEnabled)
+                    prediction.FollowHost(state.position, state.rotation, received, resetFree, entry.LastReceivedAt);
+                else if (!resetFree && !received)
                 {
-                    float blend = 1f - Mathf.Exp(-25f * Time.unscaledDeltaTime);
+                    float blend = 1f - Mathf.Exp(-60f * Time.unscaledDeltaTime);
                     core.transform.position = Vector3.Lerp(core.transform.position, state.position, blend);
                     core.transform.rotation = Quaternion.Slerp(core.transform.rotation, state.rotation, blend);
                 }

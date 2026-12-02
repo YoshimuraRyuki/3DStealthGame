@@ -1,415 +1,43 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.Networking;
-using System.Collections;
-using UnityEngine.SceneManagement;
 
-/// <summary>
-/// ƒŠƒUƒ‹ƒg‰æ–Ê‚Ì•\¦‚Æƒ‰ƒ“ƒLƒ“ƒO‘—óM‚ğŠÇ—‚·‚éƒNƒ‰ƒXB
-/// ResultData‚©‚çæ“¾‚µ‚½ƒf[ƒ^‚ğ‰æ–Ê‚É•\¦‚µAƒT[ƒo[‚Öƒ‰ƒ“ƒLƒ“ƒO‚ğ‘—M‚·‚éB
-/// </summary>
+/// <summary>ã‚³ã‚¢æ¬é€ã®ã‚¯ãƒªã‚¢æ™‚é–“ã¨äººæ•°ã‚’è¡¨ç¤ºã™ã‚‹ã€‚æ—§ãƒŸãƒƒã‚·ãƒ§ãƒ³è©•ä¾¡ãƒ»æ—§ãƒ©ãƒ³ã‚­ãƒ³ã‚°ã¯é€ä¿¡ã—ãªã„ã€‚</summary>
 public class ResultManager : MonoBehaviour
 {
-	#region ƒCƒ“ƒXƒyƒNƒ^[İ’è
-
-	[Header("ƒvƒŒƒCƒ„[–¼")]
-	public Text playerNameText;
-
-	[Header("ƒNƒŠƒAŒ‹‰Ê")]
-	public Text clearTimeText;
-	public Text missionCountText;
-	public Text gradeText;
-
-	[Header("ƒ‰ƒ“ƒLƒ“ƒO")]
-	public Text rank1Text;
-	public Text rank2Text;
-	public Text rank3Text;
-
-	[Header("ƒT[ƒo[URL")]
-	public string serverBaseUrl = "http://localhost:8080";
-
-	[Header("Laravel ƒ_ƒbƒVƒ…ƒ{[ƒh")]
-	[SerializeField] private bool sendToLaravel = true;
-
-	// Laravel‚ğ‰¼‘zŠÂ‹«‚Å“®‚©‚·‚È‚ç‚±‚ê
-	[SerializeField] private string laravelBaseUrl = "http://192.168.0.200:8000";
-
-	#endregion
-
-	#region UnityƒCƒxƒ“ƒg
-
-	void Start()
-	{
-
-		PlayMetrics.LogCurrent();
-		Debug.Log(
-		$"[ResultData] session={ResultData.sessionId}, " +
-		$"player={ResultData.playerName}, " +
-		$"room={ResultData.roomId}, " +
-		$"time={ResultData.elapsedTime:F2}, " +
-		$"missions={ResultData.missionCount}, " +
-		$"m1={ResultData.mission1Done}, " +
-		$"m2={ResultData.mission2Done}, " +
-		$"m3={ResultData.mission3Done}, " +
-		$"death={ResultData.deathCount}, " +
-		$"punch={ResultData.punchCount}, " +
-		$"chat={ResultData.chatCount}, " +
-		$"stamina={ResultData.staminaItemCount}, " +
-		$"sneak={ResultData.sneakTime:F2}"
-	);
-		WebSocketClient wsClient = FindObjectOfType<WebSocketClient>();
-
-		if (wsClient != null)
-		{
-			serverBaseUrl = wsClient.GetHttpBaseUrl();
-			Debug.Log($"[ResultManager] serverBaseUrl = {serverBaseUrl}");
-		}
-		else
-		{
-			Debug.LogWarning("[ResultManager] WebSocketClient ‚ªŒ©‚Â‚©‚è‚Ü‚¹‚ñBInspector ‚Ì serverBaseUrl ‚ğg—p‚µ‚Ü‚·B");
-		}
-
-		playerNameText.text = $"{ResultData.playerName} & {ResultData.remotePlayerName}";
-		clearTimeText.text = $"{(int)ResultData.elapsedTime}•b";
-		missionCountText.text = $"{ResultData.missionCount} / 3";
-
-		string grade = CalcGrade(ResultData.missionCount, ResultData.elapsedTime);
-		gradeText.text = grade;
-
-		bool isHost = wsClient != null && wsClient.IsHostPlayer();
-
-		if (isHost)
-		{
-			StartCoroutine(PostAndFetchRanking());
-		}
-		else
-		{
-			StartCoroutine(FetchRankingOnlyDelayed());
-		}
-
-		if (sendToLaravel)
-		{
-			StartCoroutine(PostPlayLogToLaravel());
-		}
-
-
-	}
-
-	#endregion
-
-	#region ƒ‰ƒ“ƒLƒ“ƒOˆ—
-
-	/// <summary>
-	/// ƒ~ƒbƒVƒ‡ƒ“”‚ÆƒNƒŠƒAƒ^ƒCƒ€‚©‚ç•]‰¿‚ğŒvZ‚·‚éB
-	/// S: 3ƒ~ƒbƒVƒ‡ƒ“’B¬‚©‚Â120•bˆÈ“à / A: 3ƒ~ƒbƒVƒ‡ƒ“’B¬ / B: 2ƒ~ƒbƒVƒ‡ƒ“’B¬ / C: ‚»‚êˆÈ‰º
-	/// </summary>
-	string CalcGrade(int mission, float time)
-	{
-		if (mission >= 3 && time <= 120f) return "S";
-		if (mission >= 3) return "A";
-		if (mission >= 2) return "B";
-		return "C";
-	}
-
-	/// <summary>
-	/// ƒ‰ƒ“ƒLƒ“ƒO‚É•\¦E‘—M‚·‚é–¼‘O‚ğì‚éB
-	/// ©•ª‚Æ‘Šè‚Ì–¼‘O‚ª‚ ‚éê‡‚Íu©•ª & ‘Šèv‚É‚·‚éB
-	/// </summary>
-	private string GetRankingDisplayName()
-	{
-		string playerName = string.IsNullOrEmpty(ResultData.playerName)
-			? "Player"
-			: ResultData.playerName;
-
-		string remoteName = string.IsNullOrEmpty(ResultData.remotePlayerName)
-			? ""
-			: ResultData.remotePlayerName;
-
-		if (string.IsNullOrEmpty(remoteName))
-		{
-			return playerName;
-		}
-
-		if (playerName == remoteName)
-		{
-			return playerName;
-		}
-
-		return $"{playerName} & {remoteName}";
-	}
-
-	/// <summary>
-	/// ƒXƒRƒA‚ğƒT[ƒo[‚É‘—M‚µAƒ‰ƒ“ƒLƒ“ƒO‚ğæ“¾‚µ‚ÄUI‚É”½‰f‚·‚éB
-	/// </summary>
-	IEnumerator PostAndFetchRanking()
-	{
-		// ƒ‰ƒ“ƒLƒ“ƒO‚É‘—M‚·‚éƒf[ƒ^‚ğì¬
-		RankingPostRequest postData = new RankingPostRequest
-		{
-			name = GetRankingDisplayName(),
-			clear_time = ResultData.elapsedTime,
-			mission_count = ResultData.missionCount
-		};
-
-		string json = JsonUtility.ToJson(postData);
-
-		// ƒ‰ƒ“ƒLƒ“ƒO‘—M
-		using (UnityWebRequest req = new UnityWebRequest($"{serverBaseUrl}/ranking", "POST"))
-		{
-			byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(json);
-
-			req.uploadHandler = new UploadHandlerRaw(bodyRaw);
-			req.downloadHandler = new DownloadHandlerBuffer();
-			req.SetRequestHeader("Content-Type", "application/json");
-			req.SetRequestHeader("ngrok-skip-browser-warning", "true");
-
-			yield return req.SendWebRequest();
-
-			if (req.result != UnityWebRequest.Result.Success)
-			{
-				Debug.LogWarning($"ƒ‰ƒ“ƒLƒ“ƒO‘—M¸”s: {req.error}");
-			}
-		}
-
-		// ƒ‰ƒ“ƒLƒ“ƒOæ“¾
-		using (UnityWebRequest req = UnityWebRequest.Get($"{serverBaseUrl}/ranking"))
-		{
-			req.SetRequestHeader("ngrok-skip-browser-warning", "true");
-
-			yield return req.SendWebRequest();
-
-			if (req.result == UnityWebRequest.Result.Success)
-			{
-				var data = JsonUtility.FromJson<RankingResponse>(req.downloadHandler.text);
-
-				if (data != null && data.rankings != null)
-				{
-					UpdateRankingUI(data.rankings);
-				}
-				else
-				{
-					Debug.LogWarning($"ƒ‰ƒ“ƒLƒ“ƒOJSON‰ğÍ¸”s: {req.downloadHandler.text}");
-					UpdateRankingUI(null);
-				}
-			}
-			else
-			{
-				Debug.LogWarning($"ƒ‰ƒ“ƒLƒ“ƒOæ“¾¸”s: {req.error}");
-				UpdateRankingUI(null);
-			}
-		}
-	}
-
-	IEnumerator FetchRankingOnly()
-	{
-		using (UnityWebRequest req = UnityWebRequest.Get($"{serverBaseUrl}/ranking"))
-		{
-			req.SetRequestHeader("ngrok-skip-browser-warning", "true");
-
-			yield return req.SendWebRequest();
-
-			if (req.result == UnityWebRequest.Result.Success)
-			{
-				var data = JsonUtility.FromJson<RankingResponse>(req.downloadHandler.text);
-
-				if (data != null && data.rankings != null)
-				{
-					UpdateRankingUI(data.rankings);
-				}
-				else
-				{
-					Debug.LogWarning($"ƒ‰ƒ“ƒLƒ“ƒOJSON‰ğÍ¸”s: {req.downloadHandler.text}");
-					UpdateRankingUI(null);
-				}
-			}
-			else
-			{
-				Debug.LogWarning($"ƒ‰ƒ“ƒLƒ“ƒOæ“¾¸”s: {req.error}");
-				UpdateRankingUI(null);
-			}
-		}
-	}
-
-	IEnumerator FetchRankingOnlyDelayed()
-	{
-		yield return new WaitForSeconds(0.8f);
-		yield return StartCoroutine(FetchRankingOnly());
-	}
-
-	IEnumerator PostPlayLogToLaravel()
-	{
-		var payload = new PlayLogPayload
-		{
-			session_id = string.IsNullOrEmpty(ResultData.sessionId)
-				? System.Guid.NewGuid().ToString()
-				: ResultData.sessionId,
-
-			name = ResultData.playerName,
-			clear_time = ResultData.elapsedTime,
-			mission_count = ResultData.missionCount,
-
-			mission1_done = ResultData.mission1Done,
-			mission2_done = ResultData.mission2Done,
-			mission3_done = ResultData.mission3Done,
-
-			death_count = ResultData.deathCount,
-			punch_count = ResultData.punchCount,
-			chat_count = ResultData.chatCount,
-			stamina_item_count = ResultData.staminaItemCount,
-			sneak_time = ResultData.sneakTime,
-
-			room_id = string.IsNullOrEmpty(ResultData.roomId)
-				? "unknown"
-				: ResultData.roomId
-		};
-
-		string json = JsonUtility.ToJson(payload);
-
-		using (UnityWebRequest req = new UnityWebRequest($"{laravelBaseUrl}/api/plays", "POST"))
-		{
-			req.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(json));
-			req.downloadHandler = new DownloadHandlerBuffer();
-			req.SetRequestHeader("Content-Type", "application/json");
-
-			yield return req.SendWebRequest();
-
-			if (req.result == UnityWebRequest.Result.Success)
-			{
-				Debug.Log("[Laravel] ƒvƒŒƒCƒƒO‘—M¬Œ÷: " + req.downloadHandler.text);
-			}
-			else
-			{
-				Debug.LogWarning("[Laravel] ƒvƒŒƒCƒƒO‘—M¸”s: " + req.responseCode + " / " + req.error + "\n" + req.downloadHandler.text);
-			}
-		}
-	}
-
-	IEnumerator PostPlayResult()
-	{
-		if (string.IsNullOrEmpty(ResultData.sessionId))
-		{
-			Debug.LogWarning("[PlayResult] session_id ‚ª‹ó‚Ì‚½‚ß‘—M‚ğ’†~‚µ‚Ü‚µ‚½");
-			yield break;
-		}
-
-		var data = new PlayResultRequest
-		{
-			session_id = ResultData.sessionId,
-			name = ResultData.playerName,
-			clear_time = ResultData.elapsedTime,
-			mission_count = ResultData.missionCount,
-
-			mission1_done = ResultData.mission1Done,
-			mission2_done = ResultData.mission2Done,
-			mission3_done = ResultData.mission3Done,
-
-			death_count = ResultData.deathCount,
-			punch_count = ResultData.punchCount,
-			chat_count = ResultData.chatCount,
-			stamina_item_count = ResultData.staminaItemCount,
-			sneak_time = ResultData.sneakTime,
-
-			room_id = ResultData.roomId
-		};
-
-		string json = JsonUtility.ToJson(data);
-
-		Debug.Log($"[PlayResult‘—M] {json}");
-
-		using (UnityWebRequest req =
-			new UnityWebRequest($"{serverBaseUrl}/play-result", "POST"))
-		{
-			byte[] bodyRaw =
-				System.Text.Encoding.UTF8.GetBytes(json);
-
-			req.uploadHandler =
-				new UploadHandlerRaw(bodyRaw);
-
-			req.downloadHandler =
-				new DownloadHandlerBuffer();
-
-			req.SetRequestHeader(
-				"Content-Type",
-				"application/json"
-			);
-
-			req.SetRequestHeader(
-				"ngrok-skip-browser-warning",
-				"true"
-			);
-
-			yield return req.SendWebRequest();
-
-			if (req.result == UnityWebRequest.Result.Success)
-			{
-				Debug.Log(
-					$"[PlayResult‘—M¬Œ÷] {req.downloadHandler.text}"
-				);
-			}
-			else
-			{
-				Debug.LogError(
-					$"[PlayResult‘—M¸”s] {req.responseCode} {req.error}\n" +
-					req.downloadHandler.text
-				);
-			}
-		}
-	}
-
-	/// <summary>
-	/// æ“¾‚µ‚½ƒ‰ƒ“ƒLƒ“ƒOƒf[ƒ^‚ğUI‚É”½‰f‚·‚éB
-	/// ‡ˆÊ”Ô†‚ÍUI‘¤‚Å•\¦‚µ‚Ä‚¢‚é‚½‚ßA‚±‚±‚Å‚Í–¼‘OEƒ~ƒbƒVƒ‡ƒ“”E•b”E•]‰¿‚¾‚¯•\¦‚·‚éB
-	/// </summary>
-	void UpdateRankingUI(RankingItem[] rankings)
-	{
-		Text[] texts = { rank1Text, rank2Text, rank3Text };
-
-		for (int i = 0; i < texts.Length; i++)
-		{
-			if (texts[i] == null) continue;
-
-			if (rankings != null && i < rankings.Length)
-			{
-				var r = rankings[i];
-				string g = CalcGrade(r.mission_count, (float)r.clear_time);
-
-				texts[i].text =
-					$"{r.name}@{r.mission_count}ƒ~ƒbƒVƒ‡ƒ“@{(int)r.clear_time}•b@{g}";
-			}
-			else
-			{
-				texts[i].text = "---";
-			}
-		}
-	}
-
-	#endregion
-
-	#region ƒ{ƒ^ƒ“ˆ—
-
-	/// <summary>
-	/// ‚à‚¤ˆê“xƒvƒŒƒCƒ{ƒ^ƒ“‰Ÿ‰º‚ÉƒQ[ƒ€ƒV[ƒ“‚Ö‘JˆÚ‚·‚éB
-	/// </summary>
-	public void OnRetryButton()
-	{
-		SceneManager.LoadScene("MapTest");
-	}
-
-	/// <summary>
-	/// ƒ^ƒCƒgƒ‹ƒ{ƒ^ƒ“‰Ÿ‰º‚Éƒ^ƒCƒgƒ‹ƒV[ƒ“‚Ö‘JˆÚ‚·‚éB
-	/// </summary>
-	public void OnTitleButton()
-	{
-		SceneManager.LoadScene("Title");
-	}
-
-	#endregion
+    public Text playerNameText, clearTimeText, missionCountText, gradeText;
+    public Text rank1Text, rank2Text, rank3Text;
+    private void Start()
+    {
+        string names = ResultData.playerName;
+        if (!string.IsNullOrEmpty(ResultData.remotePlayerName)) names += " & " + ResultData.remotePlayerName;
+        if (playerNameText != null) playerNameText.text = names;
+        if (clearTimeText != null) clearTimeText.text = (ResultData.approximateTime ? "ç´„ " : "") + FormatTime(ResultData.elapsedTime);
+        if (missionCountText != null) missionCountText.text = ResultData.deliveredCores + " / " + ResultData.totalCores;
+        if (gradeText != null)
+        {
+            gradeText.resizeTextForBestFit = true; gradeText.resizeTextMinSize = 16; gradeText.resizeTextMaxSize = 48;
+            gradeText.text = ResultData.isCoreDelivery ? "CLEAR" : "è¨˜éŒ²ãªã—";
+        }
+        foreach (Text text in new[] {rank1Text, rank2Text, rank3Text}) if (text != null) text.gameObject.SetActive(false);
+    }
+    public static string FormatTime(float seconds)
+    {
+        if (float.IsNaN(seconds) || float.IsInfinity(seconds)) seconds = 0f;
+        seconds = Mathf.Max(0f, seconds);
+        long hundredths = (long)System.Math.Round(System.Math.Min(seconds, int.MaxValue) * 100d,
+            System.MidpointRounding.AwayFromZero);
+        return (hundredths / 6000).ToString("00") + ":" + ((hundredths / 100) % 60).ToString("00") +
+            "." + (hundredths % 100).ToString("00");
+    }
+    public void OnTitleButton()
+    {
+        var returning = FindObjectOfType<ReturnToTitle>();
+        if (returning == null) returning = gameObject.AddComponent<ReturnToTitle>();
+        returning.ReturnTitle();
+    }
+    public void OnRetryButton() { OnTitleButton(); }
 }
 
-/// <summary>
-/// ƒ‰ƒ“ƒLƒ“ƒO‘—M—pƒf[ƒ^B
-/// GoƒT[ƒo[‘¤‚ÌJSONŒ`®‚É‡‚í‚¹‚éB
-/// </summary>
 [System.Serializable]
 public class RankingPostRequest
 {
@@ -419,7 +47,7 @@ public class RankingPostRequest
 }
 
 /// <summary>
-/// ƒ‰ƒ“ƒLƒ“ƒO‚Ì1Œ•ª‚Ìƒf[ƒ^B
+/// ãƒ©ãƒ³ã‚­ãƒ³ã‚°ã®1ä»¶åˆ†ã®ãƒ‡ãƒ¼ã‚¿ã€‚
 /// </summary>
 [System.Serializable]
 public class RankingItem
@@ -430,7 +58,7 @@ public class RankingItem
 }
 
 /// <summary>
-/// ƒ‰ƒ“ƒLƒ“ƒOæ“¾‚Ìƒf[ƒ^Œ`®B
+/// ãƒ©ãƒ³ã‚­ãƒ³ã‚°å–å¾—æ™‚ã®ãƒ‡ãƒ¼ã‚¿å½¢å¼ã€‚
 /// </summary>
 [System.Serializable]
 public class RankingResponse

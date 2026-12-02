@@ -11,12 +11,24 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable
     [SerializeField, Min(1)] private int maxHealth = 5;
     [SerializeField, Min(0.01f)] private float hitFlashDuration = 0.08f;
 
+    [Header("撃破エフェクト")]
+    [SerializeField] private GameObject defeatedEffectPrefab;
+    [SerializeField] private Vector3 defeatedEffectOffset = new Vector3(0f, 0.8f, 0f);
+    [SerializeField, Min(0.01f)] private float defeatedEffectScale = 1f;
+    [Tooltip("生成したエフェクトを削除するまでの秒数。Prefabの再生時間より長くする。")]
+    [SerializeField, Min(0.1f)] private float defeatedEffectLifetime = 5f;
+    private bool defeatedEffectPlayed;
+    private bool receivedCoopHealth;
+
     private int currentHealth;
     private Coroutine hitFlashCoroutine;
 
     private bool initialized;
+	private readonly System.Collections.Generic.Dictionary<Material, Color>
+	flashColors = new System.Collections.Generic.Dictionary<Material, Color>();
 
-    public int CurrentHealth { get { EnsureInitialized(); return currentHealth; } }
+	
+	public int CurrentHealth { get { EnsureInitialized(); return currentHealth; } }
     public int MaxHealth => maxHealth;
 
     public void ApplyCoopHealth(int value)
@@ -32,11 +44,20 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable
         if (synchronizedMax > 0) maxHealth = synchronizedMax;
         currentHealth = Mathf.Clamp(value, 0, maxHealth);
         GameObject root = EnemyObject();
+        bool observedAlive = receivedCoopHealth && previous > 0 && root.activeInHierarchy;
+        receivedCoopHealth = true;
         if (!active || currentHealth == 0)
         {
+            // 最初の同期で既に死んでいた敵や、単なる非表示には再生しない。
+            if (currentHealth == 0)
+            {
+                if (observedAlive) PlayDefeatedEffect(root);
+                else defeatedEffectPlayed = true;
+            }
             if (root.activeSelf) root.SetActive(false);
             return;
         }
+        defeatedEffectPlayed = false;
         if (!root.activeSelf) root.SetActive(true);
         if (currentHealth < previous) PlayHitFlash();
     }
@@ -54,6 +75,26 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable
         initialized = true;
         maxHealth = Mathf.Max(1, maxHealth);
         currentHealth = maxHealth;
+    }
+
+    // 包囲撃破は火・水など通常攻撃の条件とは分ける。ホストだけがHPを確定する。
+    public bool TryDefeatByThread()
+    {
+        EnsureInitialized();
+        var session = CoopGameSession.Instance;
+        if (session != null)
+        {
+            if (!session.IsHost || !session.Ready || session.Cleared) return false;
+        }
+        else
+        {
+            var client = FindObjectOfType<WebSocketClient>();
+            if (client != null && client.enableCoreCoop) return false;
+        }
+        if (currentHealth <= 0 || !gameObject.activeInHierarchy) return false;
+        currentHealth = 0;
+        OnDefeated();
+        return true;
     }
 
     public void TakeDamage(int damage, AttackElement element)
@@ -78,47 +119,76 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable
             OnDefeated();
     }
 
-    private void PlayHitFlash()
-    {
-        // Repeated hits must not stop the coroutine while the material is white.
-        if (hitFlashCoroutine == null && gameObject.activeInHierarchy)
-            hitFlashCoroutine = StartCoroutine(FlashOnHit());
-    }
+	private void PlayHitFlash()
+	{
+		if (hitFlashCoroutine == null && isActiveAndEnabled)
+			hitFlashCoroutine = StartCoroutine(FlashOnHit());
+	}
 
-    private IEnumerator FlashOnHit()
-    {
-        Renderer[] renderers = GetComponentsInChildren<Renderer>();
-        Color[] originalColors = new Color[renderers.Length];
+	private IEnumerator FlashOnHit()
+	{
+		RestoreFlashColors();
 
-        for (int i = 0; i < renderers.Length; i++)
-        {
-            Material material = renderers[i].material;
-            originalColors[i] = material.HasProperty("_BaseColor")
-                ? material.GetColor("_BaseColor")
-                : material.color;
+		foreach (Renderer renderer in GetComponentsInChildren<Renderer>())
+		{
+			// 敵が持っているコアは点滅させない。
+			if (renderer.GetComponentInParent<Core>() != null)
+				continue;
 
-            if (material.HasProperty("_BaseColor"))
-                material.SetColor("_BaseColor", Color.white);
-            else
-                material.color = Color.white;
-        }
+			foreach (Material material in renderer.materials)
+			{
+				if (material == null || flashColors.ContainsKey(material))
+					continue;
 
-        yield return new WaitForSeconds(hitFlashDuration);
+				string property = material.HasProperty("_BaseColor")
+					? "_BaseColor"
+					: "_Color";
 
-        for (int i = 0; i < renderers.Length; i++)
-        {
-            if (renderers[i] == null) continue;
-            Material material = renderers[i].material;
-            if (material.HasProperty("_BaseColor"))
-                material.SetColor("_BaseColor", originalColors[i]);
-            else
-                material.color = originalColors[i];
-        }
+				if (!material.HasProperty(property))
+					continue;
 
-        hitFlashCoroutine = null;
-    }
+				flashColors.Add(material, material.GetColor(property));
+				material.SetColor(property, Color.white);
+			}
+		}
 
-    private void OnDefeated()
+		yield return new WaitForSeconds(hitFlashDuration);
+
+		RestoreFlashColors();
+		hitFlashCoroutine = null;
+	}
+
+	private void RestoreFlashColors()
+	{
+		foreach (var entry in flashColors)
+		{
+			Material material = entry.Key;
+			if (material == null) continue;
+
+			string property = material.HasProperty("_BaseColor")
+				? "_BaseColor"
+				: "_Color";
+
+			if (material.HasProperty(property))
+				material.SetColor(property, entry.Value);
+		}
+
+		flashColors.Clear();
+	}
+
+	private void OnDisable()
+	{
+		if (hitFlashCoroutine != null)
+		{
+			StopCoroutine(hitFlashCoroutine);
+			hitFlashCoroutine = null;
+		}
+
+		// 撃破などでコルーチンが途中終了しても元に戻す。
+		RestoreFlashColors();
+	}
+
+	private void OnDefeated()
     {
         // 倒した敵が持つコアだけを解放する。他の敵やプレイヤーのコアには触れない。
         GameObject root = EnemyObject();
@@ -126,8 +196,22 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable
             if (core != null && core.carrier == root.transform) core.ResetCore();
 
         // HP0のまま見た目とAIだけ残って動く状態にしない。
+        PlayDefeatedEffect(root);
         Debug.Log($"[EnemyHealth] {name}を倒しました");
         EnemyObject().SetActive(false);
+    }
+
+    private void PlayDefeatedEffect(GameObject root)
+    {
+        if (defeatedEffectPlayed) return;
+        defeatedEffectPlayed = true;
+        if (defeatedEffectPrefab == null || root == null) return;
+        // 敵の子にはしない。敵が無効になってもエフェクトの再生を継続する。
+        GameObject effect = Instantiate(defeatedEffectPrefab,
+            root.transform.TransformPoint(defeatedEffectOffset), defeatedEffectPrefab.transform.rotation);
+        effect.transform.localScale = defeatedEffectPrefab.transform.localScale * Mathf.Max(0.01f, defeatedEffectScale);
+        if (!effect.activeSelf) effect.SetActive(true);
+        Destroy(effect, Mathf.Max(0.1f, defeatedEffectLifetime));
     }
 
     private GameObject EnemyObject()

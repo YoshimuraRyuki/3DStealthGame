@@ -3,7 +3,7 @@ using UnityEngine;
 [DisallowMultipleComponent, DefaultExecutionOrder(100)]
 public sealed class CoopChain : MonoBehaviour
 {
-    [Min(1f)] public float maxDistance = 6f;
+    [Min(1f)] public float maxDistance = 12f;
     private LineRenderer line;
     private Material material;
     private void Awake()
@@ -16,6 +16,10 @@ public sealed class CoopChain : MonoBehaviour
     // Restrict outward motion before Rigidbody integration. Tangential/inward movement is free.
     public Vector3 LimitVelocity(Transform local, Vector3 velocity, float dt)
     {
+        Vector3 routed;
+        var path = CoopThreadPath.Active;
+        if (path != null && path.isActiveAndEnabled && path.TryLimitVelocity(local, velocity, dt, maxDistance, out routed)) return routed;
+        if (CoopGameSession.Instance == null) return velocity;
         Transform other = CoopGameSession.Instance.OtherPlayer(local);
         if (other == null) return velocity;
         Vector3 delta = local.position - other.position; delta.y = 0f;
@@ -23,9 +27,23 @@ public sealed class CoopChain : MonoBehaviour
         Vector3 radial = delta / length;
         float outward = Vector3.Dot(velocity, radial);
         float allowed = Mathf.Max(0f, maxDistance - 0.15f - length) / Mathf.Max(0.001f, dt);
-        if (length > maxDistance) allowed = -Mathf.Min(4f, (length - maxDistance) * 8f);
+        // 距離超過時も強制的には引き戻さず、これ以上離れる速度だけを制限する。
         if (outward > allowed) velocity -= radial * (outward - allowed);
         return velocity;
+    }
+    private void FixedUpdate()
+    {
+        var session = CoopGameSession.Instance;
+        if (session == null || !session.Ready || session.Cleared) return;
+        for (int n = 1; n <= 2; n++)
+        {
+            Transform actor = session.PlayerByNumber(n);
+            if (actor == null) continue;
+            var player = actor.GetComponent<PlayerController>();
+            var body = actor.GetComponent<Rigidbody>();
+            if (player != null && player.isLocalPlayer && body != null && !body.isKinematic)
+                body.velocity = LimitVelocity(actor, body.velocity, Time.fixedDeltaTime);
+        }
     }
     private void LateUpdate()
     {

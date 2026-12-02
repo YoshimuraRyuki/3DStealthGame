@@ -1,0 +1,186 @@
+using UnityEngine;
+using System.Collections.Generic;
+
+/// <summary>糸の移動で地面上のCoreを押す第一段階。共有経路の各線分で押す。敵撃破は扱わない。</summary>
+[DisallowMultipleComponent, DefaultExecutionOrder(400)]
+[RequireComponent(typeof(CoopThreadVisual))]
+public sealed class CoopThreadCorePusher : MonoBehaviour
+{
+    [Header("床の上の判定")]
+    [Tooltip("端で接触が切れにくくする余裕。大きすぎると離れていても押せる。")]
+    [Min(0f)] public float contactPadding = 0.08f;
+    [Min(0.001f)] public float ropeRadius = 0.06f;
+    [Tooltip("ワープや接続直後は押す力を出さず、位置を取り直す。")]
+    [Min(0.1f)] public float teleportDistance = 1.5f;
+    [Min(0f)] public float heightTolerance = 0.8f;
+    public LayerMask obstacleLayers = ~0;
+    [Header("実行中の診断（自動更新）")]
+    [SerializeField] private string debugStatus = "物理更新待ち";
+    [SerializeField] private int debugCoreCount;
+    [SerializeField] private Vector3 debugFirstPoint, debugSecondPoint;
+    public string DebugStatus => debugStatus;
+    public Vector3 DebugFirstPoint => debugFirstPoint;
+    public Vector3 DebugSecondPoint => debugSecondPoint;
+    private string blockedBy;
+    private CoopThreadVisual visual;
+    private Transform previousFirst, previousSecond;
+    private Vector3 previousA, previousB;
+    private Vector3 previousRootA, previousRootB;
+    private bool hasHistory;
+    private readonly List<Vector3> oldPath = new List<Vector3>();
+    private readonly Dictionary<CoopThreadPushCore, int> contactSegments = new Dictionary<CoopThreadPushCore, int>();
+    private int pathRevision;
+    private CoopThreadPath path;
+
+    private void Awake() { visual = GetComponent<CoopThreadVisual>(); }
+    private void OnEnable() { if (visual == null) visual = GetComponent<CoopThreadVisual>(); if (visual != null) visual.SetPushPreview(this, true); }
+    private void FixedUpdate()
+    {
+        var session = CoopGameSession.Instance;
+        debugCoreCount = CoopThreadPushCore.Active.Count;
+        bool guest = session != null && !session.IsHost;
+        if (session != null && (!session.Ready || session.Cleared))
+        {
+            debugStatus = session.Cleared ? "終了状態のため停止" : "協力セッションのReady待ち";
+            ResetHistory(); return;
+        }
+        // 協力セッションがまだ生成されていない接続直後も、ゲストでは押さない。
+        if (session == null)
+        {
+            var client = FindObjectOfType<WebSocketClient>();
+            if (client != null && client.enableCoreCoop) { debugStatus = "CoopGameSessionの生成待ち"; ResetHistory(); return; }
+        }
+        Transform first, second;
+        if (visual == null || !visual.isActiveAndEnabled || !visual.TryGetEndpoints(out first, out second))
+        { debugStatus = "糸の両端が未取得：Visualの有効状態とPlayer1/Player2の手を確認"; ResetHistory(); return; }
+        Transform firstRoot = Root(first), secondRoot = Root(second);
+        Vector3 a = first.position;
+        Vector3 b = second.position;
+        debugFirstPoint = a; debugSecondPoint = b;
+        if (firstRoot == secondRoot || !Finite(a) || !Finite(b)) { debugStatus = "端点が同じプレイヤーか、不正な座標"; ResetHistory(); return; }
+        path = GetComponent<CoopThreadPath>();
+        if (path == null || !path.Refresh())
+        { debugStatus = "壁回避経路の取得待ち"; ResetHistory(); return; }
+        var points = path.Points;
+        float dt = Time.fixedDeltaTime;
+        bool reset = !hasHistory || oldPath.Count != points.Count || pathRevision != path.Revision || firstRoot != previousFirst || secondRoot != previousSecond ||
+            (a - previousA).sqrMagnitude > teleportDistance * teleportDistance ||
+            (b - previousB).sqrMagnitude > teleportDistance * teleportDistance;
+        bool rootsMoved = (CoopThreadPushMath.Flat(firstRoot.position - previousRootA).sqrMagnitude +
+            CoopThreadPushMath.Flat(secondRoot.position - previousRootB).sqrMagnitude) > 0.000001f;
+        bool localMoved = MovedLocally(firstRoot, previousRootA) || MovedLocally(secondRoot, previousRootB);
+        debugStatus = debugCoreCount == 0 ? "対象コア0個：生成元PrefabのCoopThreadPushCoreと有効状態を確認" :
+            (reset ? "初回・ワープ・接続先変更：履歴を準備中" : "コア側のDebug Statusを確認");
+        int pushed = 0;
+        for (int i = 0; i < CoopThreadPushCore.Active.Count; i++)
+        {
+            CoopThreadPushCore core = CoopThreadPushCore.Active[i];
+            if (core == null) continue;
+            if (!core.CanPush) { core.SetDebugStatus("対象外：所持中、Core/Rigidbody不足、または無効状態"); core.StopSimulating(); continue; }
+            CoopCoreGuestPrediction prediction = null;
+            if (guest)
+            {
+                prediction = core.GetComponent<CoopCoreGuestPrediction>();
+                if (prediction == null) prediction = core.gameObject.AddComponent<CoopCoreGuestPrediction>();
+                if (!prediction.CanPredict || !localMoved)
+                { core.SetDebugStatus("ゲスト：ホスト状態または自分の移動待ち"); core.ReleaseContact(); contactSegments.Remove(core); continue; }
+            }
+            else core.ConfigureHost();
+            Bounds bounds;
+            if (reset) { core.SetDebugStatus("初回・ワープ：履歴準備中"); core.ReleaseContact(); continue; }
+            if (!core.TryBounds(out bounds)) { core.SetDebugStatus("有効な非Trigger Colliderなし。同じRigidbodyに属しているか確認"); core.ReleaseContact(); continue; }
+            float radius = (core.radiusOverride > 0f ? core.radiusOverride : Mathf.Max(bounds.extents.x, bounds.extents.z)) + ropeRadius + Mathf.Max(0f, contactPadding);
+            int priorSegment; bool hadContact = contactSegments.TryGetValue(core, out priorSegment);
+            blockedBy = "";
+            bool found = false; float bestGap = float.PositiveInfinity;
+            Vector3 chosenNormal = Vector3.zero, chosenContact = Vector3.zero;
+            float chosenSpeed = 0f; int chosenSegment = -1;
+            for (int segment = 0; segment + 1 < points.Count; segment++)
+            {
+                Vector3 sa = points[segment], sb = points[segment + 1];
+                float t;
+                Vector3 contact = CoopThreadPushMath.Closest(sa, sb, bounds.center, out t);
+                if (Mathf.Abs(contact.y - bounds.center.y) > bounds.extents.y + ropeRadius + contactPadding + heightTolerance) continue;
+                float gap = CoopThreadPushMath.Flat(bounds.center - contact).magnitude - radius;
+                Vector3 priorNormal = hadContact && priorSegment == segment ? core.ContactNormal : Vector3.zero;
+                if (!rootsMoved && priorNormal.sqrMagnitude < 0.1f) continue;
+                Vector3 normal; float speed;
+                if (gap >= bestGap || !CoopThreadPushMath.Contact(oldPath[segment], oldPath[segment + 1], sa, sb,
+                    bounds.center, radius, dt, priorNormal, out normal, out speed)) continue;
+                blockedBy = "";
+                if (!Visible(sa, contact, core) || !Visible(sb, contact, core)) continue;
+                found = true; bestGap = gap; chosenNormal = normal; chosenContact = contact;
+                chosenSpeed = speed; chosenSegment = segment;
+            }
+            if (found)
+            {
+                core.ContactNormal = chosenNormal; contactSegments[core] = chosenSegment;
+                float depth = Mathf.Max(0f, radius - Vector3.Dot(CoopThreadPushMath.Flat(bounds.center - chosenContact), chosenNormal));
+                if (guest)
+                {
+                    if (prediction.Push(chosenNormal, chosenSpeed, depth, dt)) pushed++;
+                    core.SetDebugStatus("ゲスト：糸押しを予測表示中", bestGap);
+                    continue;
+                }
+                float corrected = core.SeparateFromThread(chosenNormal, depth);
+                chosenSpeed = Mathf.Max(0f, chosenSpeed - corrected * 0.6f / Mathf.Max(0.001f, dt));
+                core.Push(chosenNormal, chosenSpeed, dt); pushed++;
+                core.SetDebugStatus("曲がった糸で押し中：線分=" + chosenSegment, bestGap);
+            }
+            else
+            {
+                core.SetDebugStatus(string.IsNullOrEmpty(blockedBy) ? "接触・移動待ち（高さ・距離を確認）" : "障害物で停止：" + blockedBy);
+                core.ReleaseContact(); contactSegments.Remove(core);
+            }
+        }
+        if (pushed > 0) debugStatus = guest ? pushed + "個のコアをゲスト予測中" : pushed + "個のコアへ押す処理を実行";
+        previousFirst = firstRoot; previousSecond = secondRoot;
+        oldPath.Clear(); for (int i = 0; i < points.Count; i++) oldPath.Add(points[i]);
+        pathRevision = path.Revision;
+        previousA = a; previousB = b; hasHistory = true;
+        previousRootA = firstRoot.position; previousRootB = secondRoot.position;
+    }
+    private static bool MovedLocally(Transform actor, Vector3 previous)
+    {
+        var player = actor.GetComponent<PlayerController>();
+        return player != null && player.isLocalPlayer &&
+            CoopThreadPushMath.Flat(actor.position - previous).sqrMagnitude > 0.000001f;
+    }
+    private static Transform Root(Transform hand)
+    {
+        var player = hand.GetComponentInParent<PlayerController>();
+        return player != null ? player.transform : hand;
+    }
+    private bool Visible(Vector3 a, Vector3 b, CoopThreadPushCore target)
+    {
+        Vector3 delta = b - a;
+        if (delta.sqrMagnitude < 0.000001f) return true;
+        foreach (RaycastHit hit in Physics.RaycastAll(a, delta.normalized, delta.magnitude, obstacleLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider.GetComponentInParent<PlayerController>() != null ||
+                hit.collider.GetComponentInParent<Core>() != null ||
+                hit.transform == target.transform || hit.transform.IsChildOf(target.transform)) continue;
+            blockedBy = hit.collider.name;
+            return false;
+        }
+        return true;
+    }
+    private static bool Finite(Vector3 p) => !(float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z) || float.IsInfinity(p.x) || float.IsInfinity(p.y) || float.IsInfinity(p.z));
+    private void ResetHistory()
+    {
+        hasHistory = false; oldPath.Clear(); contactSegments.Clear();
+        foreach (var core in CoopThreadPushCore.Active) if (core != null) core.ReleaseContact();
+    }
+    private void OnDisable()
+    {
+        debugStatus = "CoopThreadCorePusherが無効";
+        ResetHistory();
+        foreach (var core in CoopThreadPushCore.Active) if (core != null)
+        {
+            core.StopSimulating();
+            var prediction = core.GetComponent<CoopCoreGuestPrediction>();
+            if (prediction != null) prediction.ResetPrediction();
+        }
+        if (visual != null) visual.SetPushPreview(this, false);
+    }
+}

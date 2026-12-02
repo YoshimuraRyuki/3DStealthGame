@@ -27,6 +27,8 @@ public partial class WebSocketClient
 
 	private void HandleAllGoalMessage(string json)
 	{
+        // Core delivery uses the host coop_state result, not legacy mission scoring.
+        if (enableCoreCoop) return;
 		SoundManager.Instance?.PlayClear();
 		var msg = JsonUtility.FromJson<GoalMessage>(json);
 		SoundManager.Instance?.StopBGM();

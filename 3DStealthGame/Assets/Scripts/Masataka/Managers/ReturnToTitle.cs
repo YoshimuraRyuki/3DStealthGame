@@ -3,25 +3,25 @@ using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// ƒŠƒUƒ‹ƒg‰æ–Ê‚©‚çƒ^ƒCƒgƒ‹‚Ö–ß‚éB
-/// Aƒ{ƒ^ƒ“A‚Ü‚½‚ÍAƒL[‚Å‘€ì‚·‚éB
+/// ãƒªã‚¶ãƒ«ãƒˆç”»é¢ã‹ã‚‰ã‚¿ã‚¤ãƒˆãƒ«ã¸æˆ»ã‚‹ã€‚
+/// Aãƒœã‚¿ãƒ³ã€ã¾ãŸã¯Aã‚­ãƒ¼ã§æ“ä½œã™ã‚‹ã€‚
 /// </summary>
 public class ReturnToTitle : MonoBehaviour
 {
-	#region “à•”ó‘Ô
+	#region å†…éƒ¨çŠ¶æ…‹
 
 	private bool _isReturning = false;
 
 	#endregion
 
-	#region UnityƒCƒxƒ“ƒg
+	#region Unityã‚¤ãƒ™ãƒ³ãƒˆ
 
 	private void Update()
 	{
 		if (_isReturning) return;
 
 		bool pad = Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame;
-		bool key = Keyboard.current != null && Keyboard.current.aKey.wasPressedThisFrame;
+		bool key = Keyboard.current != null && (Keyboard.current.aKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame);
 
 		if (pad || key)
 		{
@@ -31,9 +31,9 @@ public class ReturnToTitle : MonoBehaviour
 
 	#endregion
 
-	#region ƒ^ƒCƒgƒ‹•œ‹A
+	#region ã‚¿ã‚¤ãƒˆãƒ«å¾©å¸°
 
-	private async void ReturnTitle()
+	public async void ReturnTitle()
 	{
 		if (_isReturning) return;
 		_isReturning = true;

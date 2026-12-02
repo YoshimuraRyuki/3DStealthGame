@@ -94,6 +94,8 @@ GameObject:
   - component: {fileID: 1959110395213623088}
   - component: {fileID: 5234873670087816471}
   - component: {fileID: 1679658205130418123}
+  - component: {fileID: -873714808520285782}
+  - component: {fileID: -6341919087914290198}
   m_Layer: 0
   m_Name: Crown
   m_TagString: Core
@@ -151,6 +153,50 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!54 &-873714808520285782
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7997571453207412530}
+  serializedVersion: 4
+  m_Mass: 1
+  m_Drag: 0
+  m_AngularDrag: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
+--- !u!114 &-6341919087914290198
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7997571453207412530}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: babc7aacbdab4622af3f790508318d4d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  radiusOverride: 0
+  maxPushSpeed: 8
+  acceleration: 80
+  braking: 8
+  freezeRotation: 1
 --- !u!1001 &1394743484782434197
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -15,7 +15,7 @@ public sealed class CoopThreadLegacyVisualBridge : MonoBehaviour
         LineRenderer current = session != null && session.Chain != null ? session.Chain.GetComponent<LineRenderer>() : null;
         if (current != oldLine) { Restore(); oldLine = current; }
         if (oldLine == null) return;
-        if (visual != null && visual.IsDrawing)
+        if (visual != null && visual.SuppressLegacyLine)
         {
             if (!hidden) { wasEnabled = oldLine.enabled; hidden = true; }
             oldLine.enabled = false;
