@@ -31,7 +31,7 @@ Transform:
   m_GameObject: {fileID: 2434493809688005142}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 10.11104, y: 28.913305, z: 100.83425}
+  m_LocalPosition: {x: 3.84, y: 28.913305, z: 97.47}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -165,6 +165,13 @@ MonoBehaviour:
   acceleration: 80
   braking: 8
   freezeRotation: 1
+  blockPlayerBodies: 1
+  maxSeparationPerStep: 0.12
+  debugStatus: "\u7CF8\u5074\u306E\u5224\u5B9A\u5F85\u3061"
+  debugGap: 0
+  debugVelocity: {x: 0, y: 0, z: 0}
+  debugKinematic: 0
+  debugConstraints: 0
 --- !u!1 &3735825171386556628
 GameObject:
   m_ObjectHideFlags: 0

@@ -203,7 +203,7 @@ public class ElementGenerator : MonoBehaviour
         floorPrefab = (GameObject)Resources.Load("Prefabs/Ryuki/FloorPrefab");
 
         // ÉRÉAê∂ê¨
-        coresList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/Crown");
+        coresList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/Heart");
 
         // ÉSÅ[Éã
         goalObjects = (GameObject)Resources.Load("Prefabs/Ryuki/Goal");
