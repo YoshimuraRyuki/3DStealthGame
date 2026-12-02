@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 [DefaultExecutionOrder(-50)]
-public sealed class CoopGameSession : MonoBehaviour
+public sealed partial class CoopGameSession : MonoBehaviour
 {
     public static CoopGameSession Instance { get; private set; }
     [Header("ルール調整")]
@@ -163,10 +163,11 @@ public sealed class CoopGameSession : MonoBehaviour
         if (IsHost) Ready = !string.IsNullOrEmpty(sessionId);
         else if (Time.time - lastSnapshot > 2f) Ready = false;
         if (nativeCores != null) nativeCores.Tick();
+        TryApplyPendingFallReset();
         if (!IsHost || !Ready) return;
         if (!deliveryStarted && players.Count > 0)
         { deliveryStarted = true; startedAt = Time.time; }
-        if (deliveryStarted && !Cleared)
+        if (deliveryStarted && !Cleared && !IsResetting)
         {
             foreach (Core core in deliveryCores)
             {
@@ -191,6 +192,7 @@ public sealed class CoopGameSession : MonoBehaviour
             recentImpacts.RemoveAll(impact => impact.expiresAt < Time.time);
             network.SendCoop(new CoopState {
                 session_id = sessionId, sequence = ++sequence, cleared = Cleared,
+                fall_reset = latestFallReset,
                 delivery_protocol = 1, elapsed = ElapsedSeconds,
                 delivered_cores = delivery.Delivered, total_cores = delivery.Total,
                 native_core_protocol = 1, native_cores = nativeCores.Capture(),
@@ -281,6 +283,7 @@ public sealed class CoopGameSession : MonoBehaviour
             receivedDeliveryClock = true; receivedElapsed = state.elapsed; elapsedReceivedAt = Time.time;
             guestDelivered = state.delivered_cores; guestTotal = state.total_cores;
         }
+        ReceiveFallReset(state.fall_reset);
         nativeCores.Receive(state.native_core_protocol, state.native_cores);
         ApplyImpacts(state.impacts);
         // Enemy state is handled by the existing WebSocket enemy synchronization.

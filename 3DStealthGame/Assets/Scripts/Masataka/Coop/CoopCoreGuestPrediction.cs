@@ -28,7 +28,7 @@ public sealed class CoopCoreGuestPrediction : MonoBehaviour
         {
             Cache();
             var session = CoopGameSession.Instance;
-            return isActiveAndEnabled && session != null && !session.IsHost && session.Ready && !session.Cleared &&
+            return isActiveAndEnabled && session != null && !session.IsHost && session.Ready && !session.Cleared && !session.IsResetting &&
                 pushCore != null && pushCore.CanPush && body != null && body.isKinematic && hasHostPosition &&
                 Time.unscaledTime - lastSnapshot <= Mathf.Max(0.05f, maxSnapshotAge);
         }

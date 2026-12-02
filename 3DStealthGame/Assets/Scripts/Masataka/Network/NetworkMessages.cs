@@ -42,6 +42,8 @@ public class PlayerJoinedMessage
 [System.Serializable]
 public class PlayerMoveMessage
 {
+    public string session_id;
+    public int reset_revision;
 	public string type;
 	public string id;
 	public PositionData position;
@@ -53,6 +55,8 @@ public class PlayerMoveMessage
 [System.Serializable]
 public class PlayerMoveSendMessage
 {
+    public string session_id;
+    public int reset_revision;
 	public string type = "player_move";
 	public string id;
 	public PositionData position;

@@ -10,7 +10,7 @@ public sealed class CoopPlayerStateController : MonoBehaviour
     public bool IsImmune => Time.time < immuneUntil;
     public bool IsCarrying => (GetComponent<PlayerCoreCarrier>() != null && GetComponent<PlayerCoreCarrier>().HasCore) ||
         (CoopGameSession.Instance != null && CoopGameSession.Instance.PlayerCore(PlayerId) != null);
-    public bool AttackBlocked => IsStunned || IsCarrying || (player != null && player.IsDashing) || (CoopGameSession.Instance != null && CoopGameSession.Instance.Cleared);
+    public bool AttackBlocked => IsStunned || IsCarrying || (player != null && player.IsDashing) || (CoopGameSession.Instance != null && (CoopGameSession.Instance.Cleared || CoopGameSession.Instance.IsResetting));
     public float StunRemaining => Mathf.Max(0f, stunUntil - Time.time);
     public float ImmuneRemaining => Mathf.Max(0f, immuneUntil - Time.time);
     private float stunUntil, immuneUntil, nextUse;

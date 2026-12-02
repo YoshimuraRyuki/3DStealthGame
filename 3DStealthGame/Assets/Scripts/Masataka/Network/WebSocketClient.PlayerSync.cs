@@ -202,6 +202,7 @@ public partial class WebSocketClient
 	{
 		var msg = JsonUtility.FromJson<PlayerMoveMessage>(json);
 		if (msg == null || msg.position == null) return;
+        if (CoopGameSession.Instance != null && !CoopGameSession.Instance.AcceptFallMove(msg.session_id, msg.reset_revision)) return;
 		if (!playerObjects.ContainsKey(msg.id)) return;
 
 		GameObject targetPlayer = playerObjects[msg.id];

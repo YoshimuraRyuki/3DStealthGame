@@ -25,7 +25,7 @@ public partial class WebSocketClient
 			myPlayer.transform.position,
 			myPlayer.transform.rotation.eulerAngles,
 			animationState,
-			animationTrigger));
+			animationTrigger, currentSessionId, CoopGameSession.Instance != null ? CoopGameSession.Instance.ResetRevision : 0));
 	}
 
 	public void SendRespawn(Vector3 position)

@@ -231,7 +231,7 @@ public class PlayerController : MonoBehaviour
     private void ApplyMovement()
     {
         CoopPlayerStateController coop = GetComponent<CoopPlayerStateController>();
-        if ((coop != null && (coop.IsStunned || (CoopGameSession.Instance != null && (CoopGameSession.Instance.Cleared || !CoopGameSession.Instance.Ready)))) || IsShotLocked || isPlayerMoveStop)
+        if ((coop != null && (coop.IsStunned || (CoopGameSession.Instance != null && (CoopGameSession.Instance.Cleared || CoopGameSession.Instance.IsResetting || !CoopGameSession.Instance.Ready)))) || IsShotLocked || isPlayerMoveStop)
         {
             if (_rb != null && !_rb.isKinematic)
                 _rb.velocity = new Vector3(0f, _rb.velocity.y, 0f);

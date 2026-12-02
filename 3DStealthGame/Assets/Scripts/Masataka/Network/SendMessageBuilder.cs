@@ -15,10 +15,12 @@ public static class SendMessageBuilder
 	Vector3 pos,
 	Vector3 rot,
 	string animState,
-	string trigger)
+	string trigger,
+    string sessionId = "", int resetRevision = 0)
 	{
 		var data = new PlayerMoveSendMessage
 		{
+            session_id = sessionId, reset_revision = resetRevision,
 			id = id,
 			position = new PositionData
 			{

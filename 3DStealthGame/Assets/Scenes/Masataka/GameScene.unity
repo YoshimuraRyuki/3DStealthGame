@@ -1035,6 +1035,7 @@ GameObject:
   - component: {fileID: 270990617}
   - component: {fileID: 270990620}
   - component: {fileID: 270990616}
+  - component: {fileID: 270990621}
   m_Layer: 0
   m_Name: "\u6EB6\u5CA9"
   m_TagString: Untagged
@@ -1057,7 +1058,7 @@ BoxCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
@@ -1141,6 +1142,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   scrollSpeed: {x: 0.02, y: 0.02}
+--- !u!114 &270990621
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 270990615}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1196a5366de344b4b74d087ac931b31c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  resetCooldown: 0.75
 --- !u!1 &348961754
 GameObject:
   m_ObjectHideFlags: 0
@@ -3669,7 +3683,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1086694304
 RectTransform:
   m_ObjectHideFlags: 0
@@ -5312,8 +5326,6 @@ MonoBehaviour:
   transparentRedMaterial: {fileID: 2100000, guid: 8e74d870ba7780b43a94b73d4e9b69c5, type: 2}
   transparentBlueMaterial: {fileID: 2100000, guid: 9ef35e2ec4a707046ae2031092c492d6, type: 2}
   transparentGreenMaterial: {fileID: 2100000, guid: 0ebb9856df730cb46b54f37bdd65b16d, type: 2}
-  topMaterial: {fileID: 2100000, guid: b486af754e4bc4947a947dc47001c59d, type: 2}
-  sideMaterial: {fileID: 2100000, guid: 1acf0c9962c5c5647b2efa7042087de2, type: 2}
   miniMapMaskRect: {fileID: 1070339475}
   map2DRect: {fileID: 1655844094}
   enemyViewPrefab: {fileID: 5600239884965558956, guid: cb5b4d906db438946befd9dabf1bee9d, type: 3}
