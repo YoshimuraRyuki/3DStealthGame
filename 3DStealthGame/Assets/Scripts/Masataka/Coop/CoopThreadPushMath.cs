@@ -19,6 +19,49 @@ internal static class CoopThreadPushMath
         Vector3 oldCenter, Vector3 center, float radius, float dt, Vector3 previousNormal,
         out Vector3 normal, out float speed)
     {
+        if (ContactAtEnd(oldA, oldB, a, b, oldCenter, center, radius, dt, previousNormal, out normal, out speed)) return true;
+        return SweptContact(oldA, oldB, a, b, oldCenter, center, radius, dt, out normal, out speed);
+    }
+    private static bool SweptContact(Vector3 oldA, Vector3 oldB, Vector3 a, Vector3 b,
+        Vector3 oldCenter, Vector3 center, float radius, float dt, out Vector3 normal, out float speed)
+    {
+        normal = Vector3.zero; speed = 0f;
+        if (radius <= 0f || dt <= 0f) return false;
+        Vector3 moveA = Flat(a - oldA), moveB = Flat(b - oldB), moveCore = Flat(center - oldCenter);
+        float bound = Mathf.Max((moveA - moveCore).magnitude, (moveB - moveCore).magnitude);
+        if (bound < 0.000001f) return false;
+        float at = 0f, tolerance = Mathf.Min(0.001f, radius * 0.005f);
+        // 距離が縮む速さの上限から進める。端点付近の短い接触を一定間隔のサンプルで飛び越さない。
+        for (int iteration = 0; iteration < 96 && at <= 1f; iteration++)
+        {
+            Vector3 sa = Vector3.Lerp(oldA, a, at), sb = Vector3.Lerp(oldB, b, at);
+            Vector3 c = Vector3.Lerp(oldCenter, center, at); float t;
+            Vector3 q = Closest(sa, sb, c, out t);
+            Vector3 delta = Flat(c - q); float distance = delta.magnitude;
+            if (distance <= radius + tolerance && distance > 0.000001f)
+            {
+                Vector3 n = delta / distance;
+                Vector3 ropeMove = Vector3.Lerp(moveA, moveB, t);
+                float approach = Vector3.Dot(ropeMove - moveCore, n) / dt;
+                if (approach > 0.001f)
+                {
+                    normal = n;
+                    speed = Mathf.Max(0.001f, Mathf.Max(0f, Vector3.Dot(ropeMove, n) / dt) + Mathf.Max(0f, radius - distance) * 0.6f / dt);
+                    return true;
+                }
+            }
+            float gap = distance - radius;
+            // 内側から離れていく途中では新しく押さない。外側の未接触区間は安全な距離だけ進める。
+            float advance = gap > tolerance ? gap / bound : Mathf.Max(0.001f, radius * 0.1f / bound);
+            if (at >= 1f) break;
+            at = Mathf.Min(1f, at + advance);
+        }
+        return false;
+    }
+    private static bool ContactAtEnd(Vector3 oldA, Vector3 oldB, Vector3 a, Vector3 b,
+        Vector3 oldCenter, Vector3 center, float radius, float dt, Vector3 previousNormal,
+        out Vector3 normal, out float speed)
+    {
         normal = Vector3.zero; speed = 0f;
         if (dt <= 0f || radius <= 0f || Flat(b - a).sqrMagnitude < 0.01f) return false;
         float t, oldT;

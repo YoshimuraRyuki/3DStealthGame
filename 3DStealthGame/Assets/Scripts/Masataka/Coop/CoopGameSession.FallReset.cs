@@ -8,12 +8,24 @@ public sealed partial class CoopGameSession
     [Min(0.1f)] public float checkpointPlayerSpacing = 1.2f;
     [SerializeField] private Transform lastRespawnPoint;
     public Transform LastRespawnPoint => lastRespawnPoint;
-    public void RegisterRespawnPoint(Transform point)
+    private float nextCheckpointScan;
+    private void ScanCoreCheckpoints()
     {
-        if (!IsHost || Cleared || IsResetting || point == null || !Finite(point.position)) return;
-        if (lastRespawnPoint == point) return;
+        if (!IsHost || Time.unscaledTime < nextCheckpointScan) return;
+        nextCheckpointScan = Time.unscaledTime + 1f;
+        CoopCoreCheckpointTrigger.InstallExistingPoints();
+    }
+    public bool TryRegisterCoreCheckpoint(Transform point, Collider touching)
+    {
+        if (!IsHost || !Ready || Cleared || IntroPaused || IsResetting || nativeCores == null || touching == null ||
+            point == null || point.GetComponent<RespawnPoint>() == null || !Finite(point.position)) return false;
+        var core = touching.GetComponentInParent<Core>();
+        // プレイヤーだけの先行到達や、敵・デバッグ所持中のコアでは進めない。
+        if (core == null || !nativeCores.IsRegisteredCore(core) || core.isCarried ||
+            !core.gameObject.activeInHierarchy || lastRespawnPoint == point) return false;
         lastRespawnPoint = point;
-        Debug.Log("[Checkpoint] 復帰先を登録: " + point.name);
+        Debug.Log("[Checkpoint] コア到達で復帰先を登録: " + point.name);
+        return true;
     }
     private Vector3 CheckpointPosition(float side)
     { return lastRespawnPoint.position + Vector3.up * checkpointHeightOffset +
@@ -27,7 +39,7 @@ public sealed partial class CoopGameSession
     // Player falls recover the team and registered cores. Release enemy ownership before moving cores.
     public bool TryResetFromLava(Collider touching, float cooldown)
     {
-        if (!IsHost || !Ready || Cleared || IsResetting || touching == null ||
+        if (!IsHost || !Ready || Cleared || IntroPaused || IsResetting || touching == null ||
             Time.unscaledTime < nextFallAllowedAt || nativeCores == null) return false;
         var actor = touching.GetComponentInParent<PlayerController>();
         var core = touching.GetComponentInParent<Core>();

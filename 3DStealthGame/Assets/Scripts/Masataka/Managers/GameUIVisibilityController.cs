@@ -35,12 +35,12 @@ public class GameUIVisibilityController : MonoBehaviour
 			return true;
 		}
 
-		if (CoopGameSession.Instance == null &&
+		/*if (CoopGameSession.Instance == null &&
 			Gamepad.current != null &&
 			Gamepad.current.buttonWest.wasPressedThisFrame)
 		{
 			return true;
-		}
+		}*/
 
 		return false;
 	}

@@ -222,9 +222,9 @@ public class MissionManager : MonoBehaviour
         var delivery = CoopGameSession.Instance;
         if (delivery != null)
         {
-            if (missionText != null) missionText.text = "コア搬送 " + delivery.DeliveredCores + "/" + delivery.TotalCores +
-                "\n経過時間 " + FormatDeliveryTime(delivery.ElapsedSeconds);
-            return;
+			if (missionText != null)
+				missionText.text = "経過時間 " + FormatDeliveryTime(delivery.ElapsedSeconds);
+			return;
         }
 		if (missionText == null) return;
 

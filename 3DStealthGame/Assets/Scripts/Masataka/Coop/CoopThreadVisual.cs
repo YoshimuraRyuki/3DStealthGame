@@ -38,7 +38,7 @@ public sealed class CoopThreadVisual : MonoBehaviour
     public bool IsDrawing => line != null && line.enabled && isActiveAndEnabled;
     private Object pushPreviewOwner;
     private CoopThreadPath path;
-    public bool SuppressLegacyLine => IsDrawing || (isActiveAndEnabled && path != null && path.HasEndpoints);
+    public bool SuppressLegacyLine => (CoopGameSession.Instance != null && !CoopGameSession.Instance.IsHost) || IsDrawing || (isActiveAndEnabled && path != null && path.HasEndpoints);
     private void Awake()
     {
         path = GetComponent<CoopThreadPath>();
@@ -73,6 +73,27 @@ public sealed class CoopThreadVisual : MonoBehaviour
 
     private void LateUpdate()
     {
+        var session = CoopGameSession.Instance;
+        if (session != null && !session.IsHost)
+        {
+            if (path == null) path = GetComponent<CoopThreadPath>();
+            if (!session.UsesThreadSnapshotPlayback || !session.Ready || session.IsResetting ||
+                path == null || !path.IsReplica || !path.IsValid || path.Points.Count < 2)
+            { Hide(); return; }
+            Transform handFirst, handSecond;
+            if (!TryGetEndpoints(out handFirst, out handSecond) ||
+                !Finite(handFirst.position) || !Finite(handSecond.position))
+            { Hide(); return; }
+            if (!EnsureRenderer()) return;
+            line.positionCount = path.Points.Count;
+            for (int i = 0; i < path.Points.Count; i++)
+                line.SetPosition(i, i == 0 ? handFirst.position :
+                    (i == path.Points.Count - 1 ? handSecond.position : path.Points[i]));
+            line.widthMultiplier = Mathf.Max(0.001f, width);
+            line.startColor = line.endColor = color; line.enabled = true;
+            // 手元だけ現在の表示へ合わせる。受信経路そのものやホストの包囲判定は変更しない。
+            settled = false; return;
+        }
         ResolvePlayers();
         Transform a = firstPoint != null ? firstPoint : (autoFindPlayers ? autoFirst : null);
         Transform b = secondPoint != null ? secondPoint : (autoFindPlayers ? autoSecond : null);

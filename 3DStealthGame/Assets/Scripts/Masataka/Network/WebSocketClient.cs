@@ -182,10 +182,20 @@ public partial class WebSocketClient : MonoBehaviour
 		}
 		else
 		{
-			Invoke("ProcessPendingMessages", 0.5f);
-			Invoke("DelayedGameStart", 0.6f);
+			StartCoroutine(InitializeGameRealtime());
 		}
 	}
+
+
+    // Intro pauses scaled time immediately; spawning must still finish.
+    private System.Collections.IEnumerator InitializeGameRealtime()
+    {
+        yield return new WaitForSecondsRealtime(0.5f);
+        if (!isGameSceneLoaded) yield break;
+        ProcessPendingMessages();
+        yield return new WaitForSecondsRealtime(0.1f);
+        if (isGameSceneLoaded) DelayedGameStart();
+    }
 
 
 	private async void OnApplicationQuit()

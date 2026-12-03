@@ -18,6 +18,9 @@ public partial class WebSocketClient
 		EnsureEnemyObjectsLoaded();
 		if (!enemySyncByKey.TryGetValue(msg.enemy_key, out var entry) || entry.Object == null || entry.Health == null) return;
 
+        // 糸と同じ更新で位置・HPを反映する。従来パケットは色やリアクションだけに使用。
+        if (CoopGameSession.Instance == null || CoopGameSession.Instance.IsHost)
+        {
 		entry.Health.ApplyCoopHealth(msg.health, msg.max_health, msg.active);
 		if (!entry.Object.activeInHierarchy)
 		{
@@ -27,6 +30,7 @@ public partial class WebSocketClient
 		}
 		enemyTargetPositions[entry.Index] = new Vector3(msg.x, msg.y, msg.z);
 		enemyTargetAngles[entry.Index] = msg.angle;
+        }
 		var light = entry.Object.GetComponentInChildren<Light>();
 		if (light != null) light.color = new Color(msg.light_r, msg.light_g, msg.light_b);
 		var em = entry.Object.GetComponent<EnemyManager>();

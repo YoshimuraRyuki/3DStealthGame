@@ -91,6 +91,7 @@ public partial class WebSocketClient
 
     private void InterpolateEnemyStates()
     {
+        if (CoopGameSession.Instance != null && !CoopGameSession.Instance.IsHost) return;
         foreach (var target in enemyTargetPositions)
         {
             int index = target.Key;

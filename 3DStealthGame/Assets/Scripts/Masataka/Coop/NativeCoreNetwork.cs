@@ -21,7 +21,7 @@ public sealed class NativeCoreNetwork
     private readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
     private readonly Dictionary<Core, Entry> byCore = new Dictionary<Core, Entry>();
     private readonly Dictionary<string, float> nextHostUse = new Dictionary<string, float>();
-    private bool initialized, receivedProtocol, warnedProtocol;
+    private bool initialized, receivedProtocol, warnedProtocol, sharedThreadPlayback;
     private float nextLocalUse;
     private int localInputFrame = -1;
     public bool InputConsumedThisFrame => localInputFrame == Time.frameCount;
@@ -66,7 +66,7 @@ public sealed class NativeCoreNetwork
 
     public void RequestInteract(PlayerCoreCarrier carrier)
     {
-        if (carrier == null || network == null || !session.Ready || session.Cleared ||
+        if (carrier == null || network == null || session.IntroPaused || !session.Ready || session.Cleared ||
             network.CoopPlayer(network.myId) != carrier.gameObject || Time.unscaledTime < nextLocalUse) return;
         if (!session.IsHost && !receivedProtocol) return;
         var controller = carrier.GetComponent<PlayerController>();
@@ -304,7 +304,30 @@ public sealed class NativeCoreNetwork
             q.x*q.x + q.y*q.y + q.z*q.z + q.w*q.w > 0.0001f;
     }
 
-    public void Receive(int protocol, NativeCoreState[] states)
+    internal static bool ValidThreadStates(NativeCoreState[] states) => ThreadStateError(states) == null;
+    internal static string ThreadStateError(NativeCoreState[] states)
+    {
+        if (states == null) return "native_cores が未設定";
+        if (states.Length > 128) return "native_cores が上限超過";
+        var keys = new HashSet<string>();
+        for (int i = 0; i < states.Length; i++)
+        {
+            var state = states[i];
+            if (state == null) return "native_cores[" + i + "] が空";
+            if (!Valid(state)) return "native_cores[" + i + "] が不正: key=" + state.key +
+                " mode=" + state.mode + " rotationNorm=" + (state.rotation.x*state.rotation.x + state.rotation.y*state.rotation.y + state.rotation.z*state.rotation.z + state.rotation.w*state.rotation.w);
+            if (!keys.Add(state.key)) return "コアID重複: " + state.key;
+        }
+        return null;
+    }
+    internal bool CanPresentThreadFrame(NativeCoreState[] states)
+    {
+        if (!initialized || states == null || states.Length != entries.Count) return false;
+        foreach (var state in states)
+            if (!entries.TryGetValue(state.key, out var entry) || entry.Core == null) return false;
+        return true;
+    }
+    public void Receive(int protocol, NativeCoreState[] states, bool exactThreadFrame = false)
     {
         if (session.IsHost) return;
         if (protocol != 1 || states == null)
@@ -313,7 +336,7 @@ public sealed class NativeCoreNetwork
             { warnedProtocol = true; Debug.LogWarning("[CoreSync] ホスト側にも同じコア同期パッチを反映してください。"); }
             return;
         }
-        receivedProtocol = true;
+        receivedProtocol = true; sharedThreadPlayback = exactThreadFrame;
         var keys = new HashSet<string>();
         var owners = new HashSet<string>();
         foreach (var state in states)
@@ -353,7 +376,7 @@ public sealed class NativeCoreNetwork
             if (core == null || state == null) continue;
             if (core.gameObject.activeSelf != state.active) core.gameObject.SetActive(state.active);
             var prediction = core.GetComponent<CoopCoreGuestPrediction>();
-            if (prediction == null && state.mode == 0 && state.active) prediction = core.gameObject.AddComponent<CoopCoreGuestPrediction>();
+            if (prediction == null && !sharedThreadPlayback && state.mode == 0 && state.active) prediction = core.gameObject.AddComponent<CoopCoreGuestPrediction>();
             bool changed = entry.AppliedMode != state.mode || entry.AppliedOwner != state.owner || entry.AppliedEnemy != state.enemy;
             if (prediction != null && (changed || state.mode != 0 || !state.active)) prediction.ResetPrediction();
             if (changed && (core.isCarried || core.transform.parent != null))
@@ -405,7 +428,14 @@ public sealed class NativeCoreNetwork
                     core.transform.position = state.position;
                     core.transform.rotation = state.rotation;
                 }
-                if (prediction != null && prediction.isActiveAndEnabled)
+                if (sharedThreadPlayback)
+                {
+                    if (prediction != null) prediction.ResetPrediction();
+                    core.transform.SetPositionAndRotation(state.position, state.rotation);
+                    var replicaBody = core.GetComponent<Rigidbody>();
+                    if (replicaBody != null) { replicaBody.position = state.position; replicaBody.rotation = state.rotation; }
+                }
+                else if (prediction != null && prediction.isActiveAndEnabled)
                     prediction.FollowHost(state.position, state.rotation, received, resetFree, entry.LastReceivedAt, state.velocity, state.has_velocity, state.sample_time, state.has_sample_time);
                 else if (!resetFree && !received)
                 {

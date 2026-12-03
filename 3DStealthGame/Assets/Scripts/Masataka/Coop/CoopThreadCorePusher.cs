@@ -24,7 +24,6 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
     private string blockedBy;
     private CoopThreadVisual visual;
     private Transform previousFirst, previousSecond;
-    private Vector3 previousA, previousB;
     private Vector3 previousRootA, previousRootB;
     private bool hasHistory;
     private readonly List<Vector3> oldPath = new List<Vector3>();
@@ -40,6 +39,8 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
         var session = CoopGameSession.Instance;
         debugCoreCount = CoopThreadPushCore.Active.Count;
         bool guest = session != null && !session.IsHost;
+        if (guest)
+        { debugStatus = "ゲスト：糸とコアはホスト確定更新を表示"; ResetHistory(); return; }
         if (session != null && (!session.Ready || session.Cleared || session.IsResetting))
         {
             debugStatus = session.Cleared ? "終了状態のため停止" : "協力セッションのReady待ち";
@@ -66,10 +67,13 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
         float dt = Time.fixedDeltaTime;
         bool sameTopology = hasHistory && oldPath.Count == points.Count && pathRevision == path.Revision;
         bool reset = !hasHistory || firstRoot != previousFirst || secondRoot != previousSecond ||
-            (a - previousA).sqrMagnitude > teleportDistance * teleportDistance ||
-            (b - previousB).sqrMagnitude > teleportDistance * teleportDistance;
+            (firstRoot.position - previousRootA).sqrMagnitude > teleportDistance * teleportDistance ||
+            (secondRoot.position - previousRootB).sqrMagnitude > teleportDistance * teleportDistance;
         bool rootsMoved = (CoopThreadPushMath.Flat(firstRoot.position - previousRootA).sqrMagnitude +
             CoopThreadPushMath.Flat(secondRoot.position - previousRootB).sqrMagnitude) > 0.000001f;
+        bool ropeMoved = !sameTopology;
+        if (!ropeMoved) for (int i = 0; i < points.Count; i++)
+            if ((points[i] - oldPath[i]).sqrMagnitude > 0.000001f) { ropeMoved = true; break; }
         bool localMoved = MovedLocally(firstRoot, previousRootA) || MovedLocally(secondRoot, previousRootB);
         debugStatus = debugCoreCount == 0 ? "対象コア0個：生成元PrefabのCoopThreadPushCoreと有効状態を確認" :
             (reset ? "初回・ワープ・接続先変更：履歴を準備中" : "コア側のDebug Statusを確認");
@@ -119,7 +123,7 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
                 if (Mathf.Abs(contact.y - bounds.center.y) > bounds.extents.y + ropeRadius + contactPadding + heightTolerance) continue;
                 float gap = CoopThreadPushMath.Flat(bounds.center - contact).magnitude - radius;
                 Vector3 priorNormal = hadContact && (priorSegment == segment || !sameTopology) ? core.ContactNormal : Vector3.zero;
-                if (!rootsMoved && !coreMoved && priorNormal.sqrMagnitude < 0.1f) continue;
+                if (!rootsMoved && !ropeMoved && !coreMoved && priorNormal.sqrMagnitude < 0.1f) continue;
                 Vector3 normal; float speed;
                 // 接触面の向きは実際の前回の線から取る。端点の腕振りで線が跨いだ場合も見落とさない。
                 Vector3 oldA = !guest && sameTopology ? oldPath[segment] : (segment == 0 ? sa - motionA : sa);
@@ -156,7 +160,7 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
         previousFirst = firstRoot; previousSecond = secondRoot;
         oldPath.Clear(); for (int i = 0; i < points.Count; i++) oldPath.Add(points[i]);
         pathRevision = path.Revision;
-        previousA = a; previousB = b; hasHistory = true;
+        hasHistory = true;
         previousRootA = firstRoot.position; previousRootB = secondRoot.position;
     }
     private static bool MovedLocally(Transform actor, Vector3 previous)
