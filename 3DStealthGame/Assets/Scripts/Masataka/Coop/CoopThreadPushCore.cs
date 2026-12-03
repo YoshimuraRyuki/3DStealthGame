@@ -204,18 +204,52 @@ public sealed class CoopThreadPushCore : MonoBehaviour
     internal float SeparateFromThread(Vector3 normal, float penetration)
     {
         if (!CanPush || body.isKinematic || penetration <= 0f || maxSeparationPerStep <= 0f) return 0f;
+        normal = CoopThreadPushMath.Flat(normal).normalized;
+        if (normal.sqrMagnitude < 0.1f) return 0f;
         float distance = Mathf.Min(penetration, maxSeparationPerStep);
-        // コア自身の形状を前方へ掃引し、壁・他の物体の手前までに制限する。
-        foreach (RaycastHit hit in body.SweepTestAll(normal, distance + 0.01f, QueryTriggerInteraction.Ignore))
+        bool playerBlocked;
+        float forward = ClearDistance(normal, distance, out playerBlocked);
+        Vector3 move = normal * forward;
+        float progress = forward;
+        // Hand-end contacts can aim into the owner's body. Keep the physical obstacle,
+        // but try short diagonal sweeps to slide around it instead of losing the rope.
+        // This runs only for an actual rope correction blocked by a player, never for body contact alone.
+        if (playerBlocked && forward < distance - 0.00001f)
+        {
+            Vector3 side = Vector3.Cross(Vector3.up, normal);
+            for (int i = 0; i < 4; i++)
+            {
+                float lateral = i < 2 ? 1f : 3f;
+                if ((i & 1) != 0) lateral = -lateral;
+                Vector3 direction = (normal + side * lateral).normalized;
+                bool unused;
+                float clear = ClearDistance(direction, distance, out unused);
+                float advance = clear * Vector3.Dot(direction, normal);
+                if (advance <= progress + 0.00001f) continue;
+                progress = advance; move = direction * clear;
+            }
+        }
+        if (progress <= 0.00001f) return 0f;
+        body.position += move;
+        // Caller subtracts this amount from the forward push: lateral travel is not forward progress.
+        return progress;
+    }
+    private float ClearDistance(Vector3 direction, float distance, out bool playerBlocked)
+    {
+        float clear = distance;
+        playerBlocked = false;
+        // Every candidate is swept with the actual rigidbody shape. Walls and players both remain solid.
+        foreach (RaycastHit hit in body.SweepTestAll(direction, distance + 0.01f, QueryTriggerInteraction.Ignore))
         {
             if (hit.collider == null || hit.collider.attachedRigidbody == body) continue;
-            // 床に接しているだけの水平移動を妨げない。
-            if (Vector3.Dot(hit.normal, normal) >= -0.001f) continue;
-            distance = Mathf.Min(distance, Mathf.Max(0f, hit.distance - 0.01f));
+            if (Vector3.Dot(hit.normal, direction) >= -0.001f) continue;
+            float allowed = Mathf.Max(0f, hit.distance - 0.01f);
+            if (allowed >= clear) continue;
+            clear = allowed;
+            // Only the nearest obstruction decides whether alternative directions are tried.
+            playerBlocked = hit.collider.GetComponentInParent<PlayerController>() != null;
         }
-        if (distance <= 0.00001f) return 0f;
-        body.position += normal * distance;
-        return distance;
+        return clear;
     }
     internal void ReleaseContact() { ContactNormal = Vector3.zero; }
     internal void StopSimulating()
