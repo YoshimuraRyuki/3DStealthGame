@@ -149,6 +149,7 @@ public class EnemyManager : MonoBehaviour
     public Transform coreHoldPoint; // 手元や背中にCoreを付ける位置
     private Core targetCore = null;
     private Core carriedCore = null; // 現在持っているCore
+    private bool isFacingCore = false;
 
     #endregion
 
@@ -1007,13 +1008,15 @@ public class EnemyManager : MonoBehaviour
                 if (core.ClaimCore(transform))
                 {
                     targetCore = core;
+                    isFacingCore = false;
                     isFoundPlayer = false; // プレイヤー検知フラグ解除
                     enemyState = EnemyState.FocusCore;
                     isStopMove = false;
 
                     if (agent != null && agent.isOnNavMesh)
                     {
-                        agent.isStopped = false;
+                        agent.isStopped = true;
+                        agent.ResetPath();
                     }
 
                     Debug.Log($"Coreを検知！追従を開始します (距離: {distance:F2}m)");
@@ -1026,6 +1029,7 @@ public class EnemyManager : MonoBehaviour
     {
         if (targetCore == null)
         {
+            isFacingCore = false;
             if (agent != null && agent.isOnNavMesh) agent.ResetPath();
             enemyState = EnemyState.Patrol;
             return;
@@ -1035,9 +1039,40 @@ public class EnemyManager : MonoBehaviour
         if (targetCore.isCarried && targetCore.carrier != null && targetCore.carrier != transform && targetCore.carrier.GetComponent<EnemyManager>() != null)
         {
             targetCore = null;
+            isFacingCore = false;
             if (agent != null && agent.isOnNavMesh) agent.ResetPath();
             ResetPatrolState();
             enemyState = EnemyState.Patrol;
+            return;
+        }
+
+        if (!isFacingCore)
+        {
+            if (agent != null && agent.isOnNavMesh)
+            {
+                agent.isStopped = true;
+            }
+
+            Vector3 direction = targetCore.transform.position - transform.position;
+            direction.y = 0;
+
+            if (direction.sqrMagnitude > 0.001f)
+            {
+                Quaternion lookRotation = Quaternion.LookRotation(direction);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, lookRotation, rotateSpeed * Time.deltaTime);
+
+                // 角度差が10度以内になったら「向き終わった」と判定して移動解禁
+                if (Quaternion.Angle(transform.rotation, lookRotation) <= 10f)
+                {
+                    isFacingCore = true;
+                }
+            }
+            else
+            {
+                isFacingCore = true;
+            }
+
+            // 向き終わるまでは移動処理に進まない
             return;
         }
 
