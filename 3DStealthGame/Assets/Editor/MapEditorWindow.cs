@@ -56,7 +56,15 @@ public class MapEditorWindow : EditorWindow
 
     void OnEnable()
     {
-        ResetMap();
+        // CSVファイルが存在する場合は自動で読み込む（なければ初期化）
+        if (File.Exists(csvFilePath))
+        {
+            LoadFromCSV(true);
+        }
+        else
+        {
+            ResetMap();
+        }
     }
 
     void ResetMap()
@@ -271,6 +279,11 @@ public class MapEditorWindow : EditorWindow
 
     void SaveToCSV()
     {
+        if (!EditorUtility.DisplayDialog("保存確認", "現在の内容でCSVファイルに上書き保存してよろしいですか？\n" + csvFilePath, "はい", "いいえ"))
+        {
+            return;
+        }
+
         StringBuilder sb = new StringBuilder();
         for (int r = 0; r < rows; r++)
         {
@@ -287,25 +300,45 @@ public class MapEditorWindow : EditorWindow
         EditorUtility.DisplayDialog("成功", "CSVファイルに保存しました。\n" + csvFilePath, "OK");
     }
 
-    void LoadFromCSV()
+    void LoadFromCSV(bool isAutoLoad = false)
     {
         if (!File.Exists(csvFilePath))
         {
-            EditorUtility.DisplayDialog("エラー", "CSVファイルが見つかりません。", "OK");
+            if (!isAutoLoad)
+            {
+                EditorUtility.DisplayDialog("エラー", "CSVファイルが見つかりません。", "OK");
+            }
+            ResetMap();
             return;
         }
 
         string[] lines = File.ReadAllLines(csvFilePath);
-        rows = lines.Length;
-        cols = lines[0].Split(',').Length;
+        // 空行対策（末尾に空行があると行数が増えるのを防ぐ）
+        List<string> validLines = new List<string>();
+        foreach (string line in lines)
+        {
+            if (!string.IsNullOrWhiteSpace(line))
+            {
+                validLines.Add(line);
+            }
+        }
+
+        if (validLines.Count == 0)
+        {
+            ResetMap();
+            return;
+        }
+
+        rows = validLines.Count;
+        cols = validLines[0].Split(',').Length;
         mapData = new string[rows, cols];
 
         for (int r = 0; r < rows; r++)
         {
-            string[] values = lines[r].Split(',');
+            string[] values = validLines[r].Split(',');
             for (int c = 0; c < cols; c++)
             {
-                mapData[r, c] = values[c];
+                mapData[r, c] = (c < values.Length) ? values[c].Trim() : "0";
             }
         }
         Repaint();
