@@ -27,7 +27,7 @@ public sealed class CoopThreadEncirclementDetector : MonoBehaviour
     private void LateUpdate()
     {
         var session = CoopGameSession.Instance;
-        if (session != null && (!session.IsHost || !session.Ready || session.Cleared || session.IsResetting))
+        if (session != null && (!session.IsHost || !session.Ready || session.IntroPaused || session.Cleared || session.IsResetting))
         { Clear(); debugStatus = !session.IsHost ? "ゲスト：判定はホスト側のみ" : "開始待ち・終了中"; return; }
         if (path == null) path = GetComponent<CoopThreadPath>();
         if (visual == null) visual = GetComponent<CoopThreadVisual>();
@@ -65,7 +65,7 @@ public sealed class CoopThreadEncirclementDetector : MonoBehaviour
                 Debug.LogWarning("[Thread] 包囲した敵にEnemyHealthがありません：" + target.gameObject.name, target);
                 continue;
             }
-            health.TryDefeatByThread();
+            if (health.TryDefeatByThread()) CoopGameSession.Instance?.NotifyThreadDefeat();
         }
         previous.Clear(); foreach (var target in current) previous.Add(target);
     }

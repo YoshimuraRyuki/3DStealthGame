@@ -138,6 +138,11 @@ public class PlayerController : MonoBehaviour
     {
         if (!isLocalPlayer) return;
 
+        if (CoopGameSession.Instance != null && CoopGameSession.Instance.IntroPaused)
+        {
+            SoundManager.Instance?.StopWalk();
+            return;
+        }
         CaptureInput();
 
         bool isActuallyMoving = GetHorizontalSpeed() > 0.15f;
@@ -385,9 +390,8 @@ public class PlayerController : MonoBehaviour
     #region リスポーン処理
 
     // Kept for Ryuki-side callers and existing serialized events.
-    // Checkpoints are recorded by the host. Enemy-triggered Respawn calls remain a temporary stagger.
-    public void SetRespawnPoint(Transform point)
-    { if (point != null) CoopGameSession.Instance?.RegisterRespawnPoint(point); }
+    // RespawnPointの旧プレイヤー接触は無視する。復帰先はコア到達時だけホストが登録する。
+    public void SetRespawnPoint(Transform point) { }
     public void Respawn() { CoopGameSession.Instance?.StaggerPlayer(gameObject); }
     public void RespawnWithEffectPublic() { Respawn(); }
 

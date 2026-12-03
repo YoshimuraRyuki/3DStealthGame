@@ -71,6 +71,11 @@ public sealed partial class CoopGameSession : MonoBehaviour
 		if (GetComponent<CoopThreadLegacyVisualBridge>() == null)
 			gameObject.AddComponent<CoopThreadLegacyVisualBridge>();
 
+        if (GetComponent<CoopDebugReturnToTitle>() == null)
+            gameObject.AddComponent<CoopDebugReturnToTitle>();
+        if (GetComponent<CoopThreadSnapshotSync>() == null)
+            gameObject.AddComponent<CoopThreadSnapshotSync>();
+
 		if (GetComponent<CoopThreadCorePusher>() == null)
 			gameObject.AddComponent<CoopThreadCorePusher>();
 	}
@@ -100,6 +105,7 @@ public sealed partial class CoopGameSession : MonoBehaviour
         }
         zones = FindObjectsOfType<CoopReturnZone>();
         nativeCores.Initialize();
+        CoopCoreCheckpointTrigger.InstallExistingPoints();
         deliveryGoals = FindObjectsOfType<CoreDeliveryGoal>();
         foreach (Core core in FindObjectsOfType<Core>(true))
         {
@@ -121,6 +127,7 @@ public sealed partial class CoopGameSession : MonoBehaviour
     }
     private void LateUpdate()
     {
+        PresentThreadSnapshot();
         if (nativeCores != null) nativeCores.LateTick();
     }
     public static string Key(string prefix, Vector3 position)
@@ -141,9 +148,9 @@ public sealed partial class CoopGameSession : MonoBehaviour
     {
         if (network == null || !network.CoopConnected) { Ready = false; return; }
         if (string.IsNullOrEmpty(sessionId)) sessionId = network.CoopSessionId;
-        if (Time.time >= nextPlayerScan)
+        if (Time.unscaledTime >= nextPlayerScan)
         {
-            nextPlayerScan = Time.time + 0.1f;
+            nextPlayerScan = Time.unscaledTime + 0.1f;
             var active = new HashSet<string>();
             foreach (var entry in network.CoopPlayers)
             {
@@ -162,7 +169,10 @@ public sealed partial class CoopGameSession : MonoBehaviour
 
         }
         if (IsHost) Ready = !string.IsNullOrEmpty(sessionId);
-        else if (Time.time - lastSnapshot > 2f) Ready = false;
+        else if (Time.unscaledTime - lastSnapshot > 2f) Ready = false;
+        TickIntro();
+        if (IntroPaused) return;
+        ScanCoreCheckpoints();
         if (nativeCores != null) nativeCores.Tick();
         TryApplyPendingFallReset();
         if (!IsHost || !Ready) return;
@@ -187,25 +197,7 @@ public sealed partial class CoopGameSession : MonoBehaviour
             if (delivery.Complete)
             { finishElapsed = ElapsedSeconds; Cleared = true; nextSnapshot = 0f; AnnounceClear(); }
         }
-        if (Time.time >= nextSnapshot)
-        {
-            // 旧Inspector値0.05でも運搬中は20msを上限にし、送信間隔の積み残しを保つ。
-            float interval = fastCoreSync ? 0.02f : Mathf.Max(0.02f, snapshotInterval);
-            nextSnapshot = Mathf.Max(Time.time, nextSnapshot + interval);
-            recentImpacts.RemoveAll(impact => impact.expiresAt < Time.time);
-            network.SendCoop(new CoopState {
-                session_id = sessionId, sequence = ++sequence, cleared = Cleared,
-                fall_reset = latestFallReset,
-                delivery_protocol = 1, elapsed = ElapsedSeconds,
-                delivered_cores = delivery.Delivered, total_cores = delivery.Total,
-                native_core_protocol = 1, native_cores = nativeCores.Capture(),
-                impacts = recentImpacts.ToArray(),
-                cores = cores.Values.Select(c => c.Capture()).ToArray(),
-                attackConditions = attackConditions.Values.Where(c => c != null).Select(c => c.Capture()).ToArray(),
-                players = players.Values.Where(p => p != null).Select(p => new CoopPlayerState { id = p.PlayerId, stun = p.StunRemaining, immune = p.ImmuneRemaining }).ToArray(),
-                gimmicks = gimmicks.Values.Select(g => new CoopGimmickState { key = g.Key, activated = g.Activated }).ToArray()
-            });
-        }
+
     }
     public void ReportImpact(Vector3 position, Vector3 normal, AttackElement element, int kind)
     {
@@ -232,7 +224,7 @@ public sealed partial class CoopGameSession : MonoBehaviour
     // EnemyManager's existing capture callbacks are translated here; no enemy AI changes.
     public void StaggerPlayer(GameObject target)
     {
-        if (!IsHost || !Ready || Cleared || target == null) return;
+        if (!IsHost || !Ready || Cleared || IntroPaused || target == null) return;
         CoopPlayerStateController state = target.GetComponent<CoopPlayerStateController>();
         if (state == null || state.IsImmune) return;
         state.Hit(staggerSeconds, staggerRecoverySeconds);
@@ -278,36 +270,27 @@ public sealed partial class CoopGameSession : MonoBehaviour
         }
         if (type != "coop_state" || IsHost) return;
         CoopState state = JsonUtility.FromJson<CoopState>(json);
-        if (state.session_id != network.CoopSessionId || state.sequence <= appliedSequence) return;
-        appliedSequence = state.sequence; lastSnapshot = Time.time; Ready = true;
-        if (state.delivery_protocol == 1 && !float.IsNaN(state.elapsed) && !float.IsInfinity(state.elapsed) &&
-            state.elapsed >= 0f && state.total_cores >= 0 && state.delivered_cores >= 0 && state.delivered_cores <= state.total_cores)
+        if (state == null || state.session_id != network.CoopSessionId || state.sequence <= appliedSequence) return;
+        if (state.thread_protocol != 1)
         {
-            receivedDeliveryClock = true; receivedElapsed = state.elapsed; elapsedReceivedAt = Time.time;
-            guestDelivered = state.delivered_cores; guestTotal = state.total_cores;
+            if (!warnedThreadProtocol)
+            { warnedThreadProtocol = true; Debug.LogWarning("[ThreadSync] ホストとゲストの両方へ糸同期パッチを反映してください。"); }
+            return;
         }
-        ReceiveFallReset(state.fall_reset);
-        nativeCores.Receive(state.native_core_protocol, state.native_cores);
-        ApplyImpacts(state.impacts);
-        // Enemy state is handled by the existing WebSocket enemy synchronization.
-        if (state.attackConditions != null) foreach (var c in state.attackConditions)
-            if (attackConditions.TryGetValue(c.key, out var condition)) condition.Apply(c);
-        if (state.cores != null) foreach (var c in state.cores) if (cores.TryGetValue(c.key, out var core)) core.Set(c.mode, c.owner, c.enemy, c.position);
-        if (state.players != null) foreach (var p in state.players) if (players.TryGetValue(p.id, out var actor)) actor.ApplyTimers(p.stun, p.immune);
-        if (state.gimmicks != null) foreach (var g in state.gimmicks) if (gimmicks.TryGetValue(g.key, out var gimmick)) gimmick.Apply(g.activated);
-        if (state.cleared && !Cleared)
-        {
-            finishElapsed = ElapsedSeconds;
-            if (!receivedDeliveryClock)
-            {
-                guestTotal = delivery.Total; guestDelivered = guestTotal;
-                Debug.LogWarning("[Delivery] クリアは受信しましたが時間データがありません。ゲスト時間は概算です。Go側でcoop_stateの追加フィールドを中継しているか確認してください。");
-            }
-            Cleared = true; AnnounceClear();
-        }
+        string validationError = CoopThreadSnapshotInbox.ValidationError(state);
+        if (validationError != null)
+        { WarnThreadValidation(validationError, state.sequence); return; }
+        if (!threadInbox.Offer(state)) return;
+        appliedSequence = state.sequence; lastSnapshot = Time.unscaledTime; Ready = true;
+        ApplyIntroState(state.intro_protocol, state.intro);
+        UsesThreadSnapshotPlayback = true;
     }
+
     private void Handle(CoopRequest request)
     {
+        if (request == null) return;
+        if (request.op == "intro_ready") { ReceiveIntroReady(request); return; }
+        if (IntroPaused) return;
         if (!IsHost || !Ready || Cleared || request.session_id != sessionId || !players.TryGetValue(request.sender_id ?? "", out var player) || player == null) return;
         PlayerController controller = player.GetComponent<PlayerController>();
         if (player.IsStunned || controller.IsFading || controller.isAction || controller.isPlayerMoveStop) return;

@@ -8,12 +8,24 @@ public sealed partial class CoopGameSession
     [Min(0.1f)] public float checkpointPlayerSpacing = 1.2f;
     [SerializeField] private Transform lastRespawnPoint;
     public Transform LastRespawnPoint => lastRespawnPoint;
-    public void RegisterRespawnPoint(Transform point)
+    private float nextCheckpointScan;
+    private void ScanCoreCheckpoints()
     {
-        if (!IsHost || Cleared || IsResetting || point == null || !Finite(point.position)) return;
-        if (lastRespawnPoint == point) return;
+        if (!IsHost || Time.unscaledTime < nextCheckpointScan) return;
+        nextCheckpointScan = Time.unscaledTime + 1f;
+        CoopCoreCheckpointTrigger.InstallExistingPoints();
+    }
+    public bool TryRegisterCoreCheckpoint(Transform point, Collider touching)
+    {
+        if (!IsHost || !Ready || Cleared || IntroPaused || IsResetting || nativeCores == null || touching == null ||
+            point == null || point.GetComponent<RespawnPoint>() == null || !Finite(point.position)) return false;
+        var core = touching.GetComponentInParent<Core>();
+        // プレイヤーだけの先行到達や、敵・デバッグ所持中のコアでは進めない。
+        if (core == null || !nativeCores.IsRegisteredCore(core) || core.isCarried ||
+            !core.gameObject.activeInHierarchy || lastRespawnPoint == point) return false;
         lastRespawnPoint = point;
-        Debug.Log("[Checkpoint] 復帰先を登録: " + point.name);
+        Debug.Log("[Checkpoint] コア到達で復帰先を登録: " + point.name);
+        return true;
     }
     private Vector3 CheckpointPosition(float side)
     { return lastRespawnPoint.position + Vector3.up * checkpointHeightOffset +
@@ -24,10 +36,10 @@ public sealed partial class CoopGameSession
     public int ResetRevision => fallRevision;
     public bool IsResetting => pendingFallReset != null || Time.unscaledTime < fallLockUntil;
 
-    // Player falls recover the team and registered cores. Release enemy ownership before moving cores.
+    // Either player or a free core falling recovers the team and all registered cores.
     public bool TryResetFromLava(Collider touching, float cooldown)
     {
-        if (!IsHost || !Ready || Cleared || IsResetting || touching == null ||
+        if (!IsHost || !Ready || Cleared || IntroPaused || IsResetting || touching == null ||
             Time.unscaledTime < nextFallAllowedAt || nativeCores == null) return false;
         var actor = touching.GetComponentInParent<PlayerController>();
         var core = touching.GetComponentInParent<Core>();
@@ -44,7 +56,7 @@ public sealed partial class CoopGameSession
         foreach (var pair in network.CoopPlayers)
         {
             GameObject player = pair.Value;
-            if (!playerFell || player == null || !player.activeInHierarchy) continue;
+            if (player == null || !player.activeInHierarchy) continue;
             int number = player.CompareTag("Player1") ? 1 : (player.CompareTag("Player2") ? 2 : 0);
             Vector3 position;
             if (lastRespawnPoint != null) position = CheckpointPosition(number == 2 ? 1f : -1f);
@@ -57,8 +69,8 @@ public sealed partial class CoopGameSession
                 (network.playerPrefab != null ? network.playerPrefab.transform.rotation : Quaternion.identity);
             targets.Add(new CoopFallPlayerSpawn { id = pair.Key, position = position, rotation = rotation });
         }
-        // プレイヤー落下では全コアも復帰。コア単独の落下ではそのコアだけを戻す。
-        var coreTargets = nativeCores.FallSpawnPoints(playerFell ? null : core,
+        // コアだけの落下でも全員と全コアをまとめて復帰させる。
+        var coreTargets = nativeCores.FallSpawnPoints(null,
             lastRespawnPoint != null, lastRespawnPoint != null ? CheckpointPosition(0f) : Vector3.zero,
             lastRespawnPoint != null ? lastRespawnPoint.rotation : Quaternion.identity);
         if ((targets.Count == 0 && (coreTargets == null || coreTargets.Length == 0)) || coreTargets == null) return false;
@@ -67,8 +79,8 @@ public sealed partial class CoopGameSession
         if (!TryApplyPendingFallReset()) { pendingFallReset = null; return false; }
         latestFallReset = reset; nextSnapshot = 0f;
         nextFallAllowedAt = Time.unscaledTime + Mathf.Max(0.5f, cooldown);
-        Debug.Log("[LavaReset] " + (playerFell ? "プレイヤーとコア" : "落下コア") +
-            "を復帰 revision=" + fallRevision + " checkpoint=" + (lastRespawnPoint != null));
+        Debug.Log("[LavaReset] " + (playerFell ? "プレイヤー落下" : "コア落下") +
+            "で全員とコアを復帰 revision=" + fallRevision + " checkpoint=" + (lastRespawnPoint != null));
         return true;
     }
 

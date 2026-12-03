@@ -8,6 +8,7 @@ public enum AttackElement { Fire = 0, Water = 1 }
     public string type = "coop_request", session_id, sender_id, op, target;
     public Vector3 direction;
     public bool native_core;
+    public bool intro_ready;
 }
 [Serializable] public sealed class CoopShot
 {
@@ -25,7 +26,13 @@ public enum AttackElement { Fire = 0, Water = 1 }
     public float elapsed;
     public int native_core_protocol;
     public NativeCoreState[] native_cores;
+    public int thread_protocol;
+    public CoopThreadState thread;
+    public CoopThreadEnemyState[] thread_enemies;
+    public bool thread_critical;
     public CoopFallResetState fall_reset;
+    public int intro_protocol;
+    public CoopIntroState intro;
     public CoopImpact[] impacts;
     public CoopCoreState[] cores;
     public CoopPlayerState[] players;
@@ -90,4 +97,24 @@ public enum AttackElement { Fire = 0, Water = 1 }
     public string key;
     public Vector3 position;
     public Quaternion rotation;
+}
+
+[Serializable] public sealed class CoopThreadState
+{
+    public bool valid;
+    public int revision;
+    public Vector3[] points;
+}
+[Serializable] public sealed class CoopThreadEnemyState
+{
+    public string key;
+    public Vector3 position;
+    public Quaternion rotation;
+    public int health, max_health;
+    public bool active;
+}
+
+[Serializable] public sealed class CoopIntroState
+{
+    public bool active, started, host_ready, guest_ready;
 }

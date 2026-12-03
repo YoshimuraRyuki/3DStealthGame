@@ -26,13 +26,27 @@ public sealed class CoopThreadPath : MonoBehaviour
     public float RoutedLength => routedLength;
     public bool HasEndpoints { get; private set; }
     public bool IsValid { get; private set; }
-    public int Revision => solver.Revision;
-    public IReadOnlyList<Vector3> Points => solver.Points;
+    public int Revision => IsReplica ? replicaRevision : solver.Revision;
+    public IReadOnlyList<Vector3> Points => IsReplica ? replicaPoints : solver.Points;
+    public bool IsReplica { get; private set; }
+    private int replicaRevision;
+    private readonly List<Vector3> replicaPoints = new List<Vector3>();
+    public void ApplyReplica(CoopThreadState state)
+    {
+        IsReplica = true; replicaPoints.Clear();
+        IsValid = state != null && state.valid;
+        if (IsValid) replicaPoints.AddRange(state.points);
+        replicaRevision = state != null ? state.revision : 0;
+        HasEndpoints = IsValid && replicaPoints.Count >= 2;
+        cornerCount = Mathf.Max(0, replicaPoints.Count - 2);
+        routedLength = CoopThreadPathSolver.Length(replicaPoints);
+        debugStatus = IsValid ? "ホスト確定経路を表示" : "ホスト経路なし";
+    }
     private CoopThreadVisual visual;
     private readonly CoopThreadPathSolver solver = new CoopThreadPathSolver();
     private readonly List<CoopThreadPathSolver.Wall> walls = new List<CoopThreadPathSolver.Wall>();
     private Transform oldFirst, oldSecond;
-    private Vector3 oldStart, oldEnd;
+    private Vector3 oldStart, oldEnd, oldFirstRootPosition, oldSecondRootPosition;
     private bool hadPath;
     private struct TargetSample
     {
@@ -73,10 +87,19 @@ public sealed class CoopThreadPath : MonoBehaviour
             gameObject.AddComponent<CoopThreadEncirclementDetector>();
     }
     private void OnDisable() { if (Active == this) Active = null; ResetPath(); }
-    public void ResetPath() { solver.Reset(); trackedWalls.Clear(); targetSamples.Clear(); IsValid = HasEndpoints = hadPath = false; lastFrame = -1; cornerCount = wrapTargetCount = 0; routedLength = 0f; }
+    public void ResetPath() { replicaPoints.Clear(); solver.Reset(); trackedWalls.Clear(); targetSamples.Clear(); IsValid = HasEndpoints = hadPath = false; lastFrame = -1; cornerCount = wrapTargetCount = 0; routedLength = 0f; }
     public bool Refresh()
     {
         if (visual == null) visual = GetComponent<CoopThreadVisual>();
+        var session = CoopGameSession.Instance;
+        if (session != null && !session.IsHost)
+        {
+            Transform localFirst, localSecond;
+            if (visual != null && visual.TryGetEndpoints(out localFirst, out localSecond))
+            { oldFirst = localFirst; oldSecond = localSecond; }
+            // ゲストは描画・判定用の経路を作り直さない。
+            return IsReplica && IsValid;
+        }
         Transform first, second;
         if (!isActiveAndEnabled || visual == null || !visual.TryGetEndpoints(out first, out second))
         { ResetPath(); debugStatus = "両端の手を取得できていない"; return false; }
@@ -87,7 +110,11 @@ public sealed class CoopThreadPath : MonoBehaviour
         if (hadPath && IsValid && lastFrame == Time.frameCount && oldFirst == first && oldSecond == second &&
             (a - oldStart).sqrMagnitude == 0f && (b - oldEnd).sqrMagnitude == 0f && TargetsUnchanged()) return true;
         lastFrame = Time.frameCount; CacheTargets();
-        if (hadPath && (oldFirst != first || oldSecond != second || (a - oldStart).sqrMagnitude > 9f || (b - oldEnd).sqrMagnitude > 9f)) solver.Reset();
+        Vector3 rootA = PlayerRoot(first).position, rootB = PlayerRoot(second).position;
+        // 腕のアニメーションの大きな変化をプレイヤーのワープと誤認しない。
+        if (hadPath && (oldFirst != first || oldSecond != second ||
+            (rootA - oldFirstRootPosition).sqrMagnitude > 9f || (rootB - oldSecondRootPosition).sqrMagnitude > 9f)) solver.Reset();
+        oldFirstRootPosition = rootA; oldSecondRootPosition = rootB;
         HasEndpoints = true; oldFirst = first; oldSecond = second;
         oldStart = a; oldEnd = b; hadPath = true;
         walls.Clear();
@@ -178,14 +205,18 @@ public sealed class CoopThreadPath : MonoBehaviour
             // 経路エラーでプレイヤーまで固めると壁から離れられない。復帰移動を許可する。
             return true;
         }
+        if (oldFirst == null || oldSecond == null) return false;
         bool first = PlayerRoot(oldFirst) == player, second = PlayerRoot(oldSecond) == player;
         if (!first && !second) return false;
         Vector3 endpoint = first ? Points[0] : Points[Points.Count - 1];
         Vector3 anchor = first ? Points[1] : Points[Points.Count - 2];
+        float receivedEndLength = CoopThreadPushMath.Flat(endpoint - anchor).magnitude;
+        // ゲストの外向き移動制限には現在の手と、ホストが確定した次の角を使う。
+        if (IsReplica) endpoint = first ? oldFirst.position : oldSecond.position;
         Vector3 delta = CoopThreadPushMath.Flat(endpoint - anchor);
         float length = delta.magnitude;
         if (length < 0.001f) return true;
-        float fixedLength = routedLength - length;
+        float fixedLength = routedLength - (IsReplica ? receivedEndLength : length);
         float remaining = Mathf.Max(0f, maxLength - 0.15f - fixedLength);
         Vector3 radial = delta / length;
         float outward = Vector3.Dot(velocity, radial);

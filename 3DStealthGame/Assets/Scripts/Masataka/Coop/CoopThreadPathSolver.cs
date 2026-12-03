@@ -21,8 +21,12 @@ internal sealed class CoopThreadPathSolver
     internal bool HasPinsFor(int wallId)
     { foreach (var pin in pins) if (pin.Wall == wallId) return true; return false; }
 
+    private bool hasPreviousGeometry;
+    private Vector3 previousStart, previousEnd;
+    private readonly List<Wall> previousWalls = new List<Wall>();
+    private readonly List<Wall> intermediateWalls = new List<Wall>();
     internal int Revision { get; private set; }
-    internal void Reset() { if (pins.Count > 0) Revision++; pins.Clear(); points.Clear(); }
+    internal void Reset() { hasPreviousGeometry = false; previousWalls.Clear(); intermediateWalls.Clear(); if (pins.Count > 0) Revision++; pins.Clear(); points.Clear(); }
     private static float Cross(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;
     private static float Distance(Vector3 a, Vector3 b) { a.y = b.y = 0f; return Vector3.Distance(a, b); }
 
@@ -101,7 +105,75 @@ internal sealed class CoopThreadPathSolver
         foreach (var pin in pins) { Vector3 p; if (Find(pin, walls, out p)) points.Add(p); }
         points.Add(b);
     }
+    private Wall PreviousWall(Wall current)
+    {
+        foreach (var old in previousWalls)
+            if (old.Id == current.Id && old.Corners.Length == current.Corners.Length) return old;
+        return null;
+    }
+    private static float FlatDistance(Vector3 a, Vector3 b)
+    { a.y = b.y = 0f; return Vector3.Distance(a, b); }
+    private void RememberGeometry(Vector3 a, Vector3 b, IList<Wall> walls)
+    {
+        previousStart = a; previousEnd = b; hasPreviousGeometry = true;
+        for (int i = 0; i < walls.Count; i++)
+        {
+            var wall = walls[i];
+            if (i >= previousWalls.Count) previousWalls.Add(new Wall(wall.Id, new Vector3[wall.Corners.Length]));
+            var copy = previousWalls[i]; copy.Id = wall.Id;
+            if (copy.Corners.Length != wall.Corners.Length) copy.Corners = new Vector3[wall.Corners.Length];
+            System.Array.Copy(wall.Corners, copy.Corners, wall.Corners.Length);
+        }
+        if (previousWalls.Count > walls.Count) previousWalls.RemoveRange(walls.Count, previousWalls.Count - walls.Count);
+    }
     internal bool Update(Vector3 a, Vector3 b, IList<Wall> walls, int maxPins)
+    {
+        float movement = 0f;
+        if (hasPreviousGeometry)
+        {
+            movement = Mathf.Max(FlatDistance(a, previousStart), FlatDistance(b, previousEnd));
+            foreach (var wall in walls)
+            {
+                var old = PreviousWall(wall);
+                if (old == null) continue;
+                for (int i = 0; i < wall.Corners.Length; i++)
+                    movement = Mathf.Max(movement, FlatDistance(old.Corners[i], wall.Corners[i]));
+            }
+        }
+        int steps = hasPreviousGeometry ? Mathf.Clamp((int)(movement / 0.08f) + 1, 1, 64) : 1;
+        bool valid = true;
+        if (steps == 1) valid = UpdateStep(a, b, walls, maxPins);
+        else
+        {
+            // 現在位置だけでは、敵や手が1更新で糸を跨いだことを検出できない。
+            // 前回の形を複製して保持し、同じIDの敵・壁と両端を途中まで動かしながら経路を解く。
+            for (int i = 0; i < walls.Count; i++)
+            {
+                var wall = walls[i];
+                if (i >= intermediateWalls.Count) intermediateWalls.Add(new Wall(wall.Id, new Vector3[wall.Corners.Length]));
+                intermediateWalls[i].Id = wall.Id;
+                if (intermediateWalls[i].Corners.Length != wall.Corners.Length)
+                    intermediateWalls[i].Corners = new Vector3[wall.Corners.Length];
+            }
+            if (intermediateWalls.Count > walls.Count) intermediateWalls.RemoveRange(walls.Count, intermediateWalls.Count - walls.Count);
+            for (int step = 1; step <= steps; step++)
+            {
+                float t = step / (float)steps;
+                for (int i = 0; i < walls.Count; i++)
+                {
+                    var current = walls[i]; var old = PreviousWall(current);
+                    for (int corner = 0; corner < current.Corners.Length; corner++)
+                        intermediateWalls[i].Corners[corner] = old == null ? current.Corners[corner] :
+                            Vector3.Lerp(old.Corners[corner], current.Corners[corner], t);
+                }
+                // 途中の一時的な重なりで失敗しても、最終位置で経路を復帰できるかまで調べる。
+                valid = UpdateStep(Vector3.Lerp(previousStart, a, t), Vector3.Lerp(previousEnd, b, t), intermediateWalls, maxPins);
+            }
+        }
+        RememberGeometry(a, b, walls);
+        return valid;
+    }
+    private bool UpdateStep(Vector3 a, Vector3 b, IList<Wall> walls, int maxPins)
     {
         string before = Signature();
         for (int i = pins.Count - 1; i >= 0; i--)
