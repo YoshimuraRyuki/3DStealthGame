@@ -954,7 +954,7 @@ MonoBehaviour:
   lookAroundAngle: 45
   lookAroundSpeed: 80
   lookPauseDuration: 0.3
-  viewRadius: 8
+  viewRadius: 7
   viewAngle: 45
   alertCount: 3
   currentAlertCount: 0
