@@ -966,7 +966,7 @@ MonoBehaviour:
   player: {fileID: 2072795091767466297, guid: da99b9dbceb22af41884bfc73e3a87a0, type: 3}
   hearingRange: 0
   alertDuration: 2
-  coreRadius: 5
+  coreRadius: 8
   coreHoldPoint: {fileID: 755151456994104525}
   isStopMove: 0
   isRemoteControlled: 0

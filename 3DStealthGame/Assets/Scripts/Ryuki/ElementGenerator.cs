@@ -203,7 +203,7 @@ public class ElementGenerator : MonoBehaviour
         floorPrefab = (GameObject)Resources.Load("Prefabs/Ryuki/FloorPrefab");
 
         // コア生成
-        coresList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/Crown");
+        coresList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/Heart");
 
         // ゴール
         goalObjects = (GameObject)Resources.Load("Prefabs/Ryuki/Goal");
@@ -555,8 +555,8 @@ public class ElementGenerator : MonoBehaviour
 						map[x, y] = "1";
 						break;
 
-                    case MapObjectType.Respawn: // ゴール
-                        Instantiate(respawnPointsList[0], pos + Vector3.up * 0.5f, Quaternion.identity);
+                    case MapObjectType.Respawn: // リスポーン
+                        Instantiate(respawnPointsList[0], pos, Quaternion.identity);
                         map[x, y] = "1";
                         break;
                 }
