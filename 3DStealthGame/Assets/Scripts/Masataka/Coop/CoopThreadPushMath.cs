@@ -70,7 +70,12 @@ internal static class CoopThreadPushMath
         Vector3 delta = Flat(center - q), oldDelta = Flat(oldCenter - oldQ);
         Vector3 ropeVelocity = Flat(q - (oldA + (oldB - oldA) * t)) / dt;
         bool wasTouching = previousNormal.sqrMagnitude > 0.1f;
-        normal = (t > 0.001f && t < 0.999f) ? Vector3.Cross(Vector3.up, Flat(b - a)).normalized : delta.normalized;
+        bool interior = t > 0.001f && t < 0.999f;
+        normal = interior ? Vector3.Cross(Vector3.up, Flat(b - a)).normalized : delta.normalized;
+        // At the exact hand/end point delta is zero. Keep a known contact direction
+        // instead of returning no contact for this frame and dropping the retained side.
+        if (normal.sqrMagnitude < 0.1f && wasTouching)
+            normal = Flat(previousNormal).normalized;
         Vector3 reference = wasTouching ? previousNormal : oldDelta;
         if (reference.sqrMagnitude < 0.000001f) reference = -ropeVelocity;
         if (Vector3.Dot(normal, reference) < 0f) normal = -normal;
