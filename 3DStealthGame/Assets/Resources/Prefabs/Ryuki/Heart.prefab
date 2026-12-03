@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 6080692961314259386}
   - component: {fileID: 7453300538251280480}
   - component: {fileID: 7612052627138361879}
+  - component: {fileID: -396248204042022021}
   m_Layer: 0
   m_Name: Heart
   m_TagString: Core
@@ -122,6 +123,19 @@ MonoBehaviour:
   debugVelocity: {x: 0, y: 0, z: 0}
   debugKinematic: 0
   debugConstraints: 0
+--- !u!114 &-396248204042022021
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4101641020843624028}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac3e0eabd4f4b8e4a88ea2b750d608a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  extraGravity: 25
 --- !u!1 &4813636245368445928
 GameObject:
   m_ObjectHideFlags: 0

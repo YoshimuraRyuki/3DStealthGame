@@ -103,6 +103,7 @@
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerController.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadPathSolver.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\ItemManager.cs" />
+    <Compile Include="Assets\Scripts\Ryuki\ExtraGravity.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\StaminaItemManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\NameTag.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\AutoAttackTarget.cs" />
