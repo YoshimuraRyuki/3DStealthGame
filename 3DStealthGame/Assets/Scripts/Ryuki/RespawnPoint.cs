@@ -4,15 +4,31 @@ using UnityEngine;
 
 public class RespawnPoint : MonoBehaviour
 {
-	private void OnTriggerEnter(Collider other)
-	{
-		if (other.CompareTag("Player1") || other.CompareTag("Player2"))
-		{
-			PlayerController playerRespawn = other.GetComponent<PlayerController>();
-			if (playerRespawn != null) // isLocalPlayerチェックを外す
-			{
-				playerRespawn.SetRespawnPoint(transform);
-			}
-		}
-	}
+    [Header("色設定")]
+    [SerializeField] private Material activeMaterial;
+    private MeshRenderer meshRenderer;
+
+    private void Awake()
+    {
+        // GetComponentを使うことで、このオブジェクト自身のMeshRendererだけを取得する
+        meshRenderer = GetComponent<MeshRenderer>();
+    }
+
+    private void OnTriggerEnter(Collider other)
+    {
+        if (other.CompareTag("Core"))
+        {
+            ChangeColorToPink();
+        }
+    }
+
+    private void ChangeColorToPink()
+    {
+        if (meshRenderer == null) return;
+        if (activeMaterial != null)
+        {
+            meshRenderer.material = activeMaterial;
+            return;
+        }
+    }
 }

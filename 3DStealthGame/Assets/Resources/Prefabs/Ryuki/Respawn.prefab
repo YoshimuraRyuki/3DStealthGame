@@ -315,6 +315,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3e22bfa85552b544f80587200898ce74, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  activeMaterial: {fileID: 2100000, guid: f424a97091e1eed45b19d3b3cfa41715, type: 2}
 --- !u!65 &635514189341365926
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -334,8 +335,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3.1797047, y: 49.805862, z: 2.3861265}
-  m_Center: {x: 0.14710712, y: 23.902914, z: 0.10872728}
+  m_Size: {x: 1.2478684, y: 49.805862, z: 1.2526596}
+  m_Center: {x: -0.016684353, y: 23.902914, z: 0.004501939}
 --- !u!1 &3489587238430458190
 GameObject:
   m_ObjectHideFlags: 0
