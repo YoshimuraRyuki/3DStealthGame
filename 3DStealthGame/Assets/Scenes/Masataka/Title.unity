@@ -1545,8 +1545,8 @@ MonoBehaviour:
   remotePlayerOutlineMaterial: {fileID: 2100000, guid: 6fa3189ede2e371429750ead9a709886, type: 2}
   roomMemberPanel: {fileID: 1019032279}
   ngrokUrl: https://rice-washer-suitcase.ngrok-free.dev
-  serverMode: 1
-  localNetworkIp: 10.22.0.218
+  serverMode: 5
+  localNetworkIp: 10.22.4.145
   vpsIp: 160.251.231.139
   myId: 
   myPlayerNumber: 0
