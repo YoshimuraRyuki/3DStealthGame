@@ -113,7 +113,8 @@ public sealed class CoopThreadPath : MonoBehaviour
         Vector3 rootA = PlayerRoot(first).position, rootB = PlayerRoot(second).position;
         // 腕のアニメーションの大きな変化をプレイヤーのワープと誤認しない。
         if (hadPath && (oldFirst != first || oldSecond != second ||
-            (rootA - oldFirstRootPosition).sqrMagnitude > 9f || (rootB - oldSecondRootPosition).sqrMagnitude > 9f)) solver.Reset();
+            CoopThreadCorePusher.ShouldResetForMove(PlayerRoot(first), oldFirstRootPosition, 3f) ||
+            CoopThreadCorePusher.ShouldResetForMove(PlayerRoot(second), oldSecondRootPosition, 3f))) solver.Reset();
         oldFirstRootPosition = rootA; oldSecondRootPosition = rootB;
         HasEndpoints = true; oldFirst = first; oldSecond = second;
         oldStart = a; oldEnd = b; hadPath = true;

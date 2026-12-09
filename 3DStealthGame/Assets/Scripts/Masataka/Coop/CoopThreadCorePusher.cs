@@ -67,8 +67,8 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
         float dt = Time.fixedDeltaTime;
         bool sameTopology = hasHistory && oldPath.Count == points.Count && pathRevision == path.Revision;
         bool reset = !hasHistory || firstRoot != previousFirst || secondRoot != previousSecond ||
-            (firstRoot.position - previousRootA).sqrMagnitude > teleportDistance * teleportDistance ||
-            (secondRoot.position - previousRootB).sqrMagnitude > teleportDistance * teleportDistance;
+            ShouldResetForMove(firstRoot, previousRootA, teleportDistance) ||
+            ShouldResetForMove(secondRoot, previousRootB, teleportDistance);
         bool rootsMoved = (CoopThreadPushMath.Flat(firstRoot.position - previousRootA).sqrMagnitude +
             CoopThreadPushMath.Flat(secondRoot.position - previousRootB).sqrMagnitude) > 0.000001f;
         bool ropeMoved = !sameTopology;
@@ -114,7 +114,7 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
                 if (secondPlayer == null || !secondPlayer.isLocalPlayer) motionB = Vector3.zero;
             }
             Vector3 chosenNormal = Vector3.zero, chosenContact = Vector3.zero;
-            float chosenSpeed = 0f; int chosenSegment = -1;
+            float chosenSpeed = 0f, retainedDepth = -1f, retainedMotionSpeed = 0f; int chosenSegment = -1;
             for (int segment = 0; segment + 1 < points.Count; segment++)
             {
                 Vector3 sa = points[segment], sb = points[segment + 1];
@@ -128,17 +128,36 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
                 // 接触面の向きは実際の前回の線から取る。端点の腕振りで線が跨いだ場合も見落とさない。
                 Vector3 oldA = !guest && sameTopology ? oldPath[segment] : (segment == 0 ? sa - motionA : sa);
                 Vector3 oldB = !guest && sameTopology ? oldPath[segment + 1] : (segment + 2 == points.Count ? sb - motionB : sb);
-                if (gap >= bestGap || !CoopThreadPushMath.ContactMovingCore(oldA, oldB, sa, sb,
-                    oldCenter, bounds.center, radius, dt, priorNormal, out normal, out speed)) continue;
+                if (gap >= bestGap) continue;
+                bool hit = CoopThreadPushMath.ContactMovingCore(oldA, oldB, sa, sb,
+                    oldCenter, bounds.center, radius, dt, priorNormal, out normal, out speed);
+                float endDepth = -1f, endMotionSpeed = 0f; Vector3 endNormal;
+                Vector3 heldNormal = priorNormal.sqrMagnitude > 0.1f ? priorNormal : (hit ? normal : Vector3.zero);
+                // A delayed step can leave the core behind a hand before the ordinary
+                // correction catches up. Retain only a swept/proven or previously acquired contact
+                // on the same segment; an unrelated core cannot establish contact this way.
+                if (sameTopology && (t <= 0.001f || t >= 0.999f) &&
+                    TryRetainEnd(sa, sb, bounds.center, radius, heldNormal, out endNormal, out endDepth))
+                {
+                    normal = endNormal;
+                    Vector3 move = CoopThreadPushMath.Flat(contact - Vector3.Lerp(oldA, oldB, t));
+                    endMotionSpeed = Mathf.Max(0f, Vector3.Dot(move, normal) / Mathf.Max(0.001f, dt));
+                    speed = endMotionSpeed + endDepth * 0.6f / Mathf.Max(0.001f, dt);
+                    hit = true;
+                }
+                else endDepth = -1f;
+                if (!hit) continue;
                 blockedBy = "";
                 if (!Visible(sa, contact, core) || !Visible(sb, contact, core)) continue;
                 found = true; bestGap = gap; chosenNormal = normal; chosenContact = contact;
                 chosenSpeed = speed; chosenSegment = segment;
+                retainedDepth = endDepth; retainedMotionSpeed = endMotionSpeed;
             }
             if (found)
             {
                 core.ContactNormal = chosenNormal; contactSegments[core] = chosenSegment;
-                float depth = Mathf.Max(0f, radius - Vector3.Dot(CoopThreadPushMath.Flat(bounds.center - chosenContact), chosenNormal));
+                float depth = retainedDepth >= 0f ? retainedDepth :
+                    Mathf.Max(0f, radius - Vector3.Dot(CoopThreadPushMath.Flat(bounds.center - chosenContact), chosenNormal));
                 if (guest)
                 {
                     if (prediction.Push(chosenNormal, chosenSpeed, depth, dt)) pushed++;
@@ -147,6 +166,9 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
                 }
                 float corrected = core.SeparateFromThread(chosenNormal, depth);
                 chosenSpeed = Mathf.Max(0f, chosenSpeed - corrected * 0.6f / Mathf.Max(0.001f, dt));
+                // Catch-up remains bounded by the existing per-step position setting.
+                // Do not convert a retained backlog into launch speed when the hand stops.
+                if (retainedDepth >= 0f) chosenSpeed = Mathf.Min(chosenSpeed, retainedMotionSpeed);
                 core.Push(chosenNormal, chosenSpeed, dt); pushed++;
                 core.SetDebugStatus("曲がった糸で押し中：線分=" + chosenSegment, bestGap);
             }
@@ -162,6 +184,36 @@ public sealed class CoopThreadCorePusher : MonoBehaviour
         pathRevision = path.Revision;
         hasHistory = true;
         previousRootA = firstRoot.position; previousRootB = secondRoot.position;
+    }
+    // Network interpolation can make a remote avatar advance in a large step.
+    // Distance alone cannot identify that as a teleport. Real team resets explicitly clear history.
+    internal static bool ShouldResetForMove(Transform actor, Vector3 previous, float limit)
+    {
+        if (actor == null) return true;
+        if ((actor.position - previous).sqrMagnitude <= limit * limit) return false;
+        var controller = actor.GetComponent<PlayerController>();
+        return controller == null || controller.isLocalPlayer;
+    }
+    internal static bool TryRetainEnd(Vector3 a, Vector3 b, Vector3 center, float radius,
+        Vector3 previousNormal, out Vector3 normal, out float depth)
+    {
+        normal = Vector3.zero; depth = 0f;
+        if (previousNormal.sqrMagnitude < 0.1f || radius <= 0f) return false;
+        Vector3 axis = CoopThreadPushMath.Flat(b - a);
+        if (axis.sqrMagnitude < 0.01f) return false;
+        normal = Vector3.Cross(Vector3.up, axis).normalized;
+        if (Vector3.Dot(normal, previousNormal) < 0f) normal = -normal;
+        if (Vector3.Dot(normal, previousNormal.normalized) <= 0.5f) return false;
+        float t;
+        Vector3 delta = CoopThreadPushMath.Flat(center - CoopThreadPushMath.Closest(a, b, center, out t));
+        float signed = Vector3.Dot(delta, normal);
+        float lateralSquared = Mathf.Max(0f, delta.sqrMagnitude - signed * signed);
+        if (lateralSquared >= radius * radius) return false;
+        float support = Mathf.Sqrt(Mathf.Max(0f, radius * radius - lateralSquared));
+        depth = Mathf.Max(0f, support - signed);
+        // Keep a small contact skin while following the surface; otherwise repeated
+        // detach/reacquire cycles at the round end add sideways launch impulses.
+        return signed <= support + 0.03f;
     }
     private static bool MovedLocally(Transform actor, Vector3 previous)
     {
