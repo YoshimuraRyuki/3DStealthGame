@@ -3,24 +3,50 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
-using TMPro;
-using UnityEngine.InputSystem.EnhancedTouch;
 
 public class MenuSelector : MonoBehaviour
 {
+    [Header("既存UI")]
     [SerializeField] private InputField inputField;
     [SerializeField] private GameObject selectionVisual;
-
     [SerializeField] private GameObject nameInputButton;
+
+    [Header("50音キーボード連携")]
+    [SerializeField] private GameObject keyboardPanel;
+    [SerializeField] private KeyboardGenerator keyboardGenerator;
+    [SerializeField] private KanaInputManager kanaInputManager; // ★追加
+
     private bool isEditing;
+
+    private IEnumerator Start()
+    {
+        if (keyboardPanel != null) keyboardPanel.SetActive(false);
+        //if (inputField != null) inputField.interactable = false;
+
+        yield return null;
+
+        if (EventSystem.current != null && nameInputButton != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current.SetSelectedGameObject(nameInputButton);
+        }
+    }
 
     void Update()
     {
-        if (!isEditing) return;
+        if (!isEditing || Gamepad.current == null) return;
 
-        // Bボタンで入力終了
-        if (Gamepad.current != null &&
-            Gamepad.current.buttonSouth.wasPressedThisFrame)
+        // ★Bボタン（buttonSouth）で1文字削除
+        if (Gamepad.current.buttonSouth.wasPressedThisFrame)
+        {
+            if (kanaInputManager != null)
+            {
+                kanaInputManager.Backspace();
+            }
+        }
+
+        // ★スタートボタン（startButton）で入力完了してキーボードを閉じる
+        if (Gamepad.current.startButton.wasPressedThisFrame)
         {
             EndEdit();
         }
@@ -31,33 +57,26 @@ public class MenuSelector : MonoBehaviour
         selectionVisual.SetActive(!selectionVisual.activeSelf);
     }
 
-    // Aボタンで呼ぶ
     public void StartEdit()
     {
+        if (isEditing) return;
         isEditing = true;
 
-        inputField.interactable = true;
-        inputField.ActivateInputField();
-        inputField.Select();
+        if (keyboardPanel != null) keyboardPanel.SetActive(true);
+        if (keyboardGenerator != null) keyboardGenerator.SelectFirstButton();
 
-        // 点滅開始
         InvokeRepeating(nameof(BlinkArrow), 0.3f, 0.5f);
     }
 
-    private void EndEdit()
+    //「決定」ボタンのOnClickからも呼べるようにpublicにする
+    public void EndEdit()
     {
+        if (!isEditing) return;
         isEditing = false;
 
-        inputField.DeactivateInputField();
+        if (keyboardPanel != null) keyboardPanel.SetActive(false);
 
-        // 点滅停止
         CancelInvoke(nameof(BlinkArrow));
-        
-        // InputFieldから完全にフォーカスを外す
-        inputField.enabled = false;
-
-        EventSystem.current.SetSelectedGameObject(null);
-
         selectionVisual.SetActive(true);
 
         StartCoroutine(ReturnSelect());
@@ -66,9 +85,7 @@ public class MenuSelector : MonoBehaviour
     private IEnumerator ReturnSelect()
     {
         yield return null;
-
-        inputField.enabled = true;
-
+        EventSystem.current.SetSelectedGameObject(null);
         EventSystem.current.SetSelectedGameObject(nameInputButton);
     }
 }

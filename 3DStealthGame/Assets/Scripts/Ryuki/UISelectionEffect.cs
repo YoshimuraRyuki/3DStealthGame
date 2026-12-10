@@ -6,12 +6,16 @@ public class UISelectionEffect : MonoBehaviour, ISelectHandler, IDeselectHandler
     // 選択された時に表示したいオブジェクト（矢印や枠線など）
     [SerializeField] private GameObject selectionVisual;
 
-    void Awake()
+    void OnEnable()
     {
-        // 最初は非表示にしておく
-        if (selectionVisual != null)
+        // すでにEventSystemでこのUIが選択されている場合は、表示したままにする
+        if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == this.gameObject)
         {
-            selectionVisual.SetActive(false);
+            if (selectionVisual != null) selectionVisual.SetActive(true);
+        }
+        else
+        {
+            if (selectionVisual != null) selectionVisual.SetActive(false);
         }
     }
 
