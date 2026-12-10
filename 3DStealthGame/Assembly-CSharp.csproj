@@ -126,6 +126,7 @@
     <Compile Include="Assets\Scripts\Ryuki\WallCollision.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.CoreDeliveryFlow.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopCoreGuestPrediction.cs" />
+    <Compile Include="Assets\Scripts\Ryuki\KeyboardGenerator.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\StaminaGaugeUI.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Lobby.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadEncirclementDetector.cs" />
@@ -164,6 +165,7 @@
     <Compile Include="Assets\Scripts\Masataka\Managers\ReturnToTitle.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.PlayerSync.cs" />
     <Compile Include="Assets\Scripts\Masataka\StaminaAbsorbEffect.cs" />
+    <Compile Include="Assets\Scripts\Ryuki\KanaInputManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadPath.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\SendMessageBuilder.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Coop.cs" />
