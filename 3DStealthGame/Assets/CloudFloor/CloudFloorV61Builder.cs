@@ -9,23 +9,31 @@ using UnityEngine.Rendering;
 [DisallowMultipleComponent]
 public sealed class CloudFloorV61Builder : MonoBehaviour
 {
+    #region 雲生成の設定
+
     [SerializeField] private TextAsset meshData;
     [SerializeField] private Material cloudMaterial;
     [SerializeField, Range(1, 12)] private int chunkSize = 6;
     [SerializeField] private int patternSeed = 12345;
-    [Header("Preview / grid settings")]
-    [SerializeField, Min(.001f)] private float tileSize = 1f;
+    [Header("単体プレビュー用（本番サイズはElementGeneratorのFloor Scale）")]
+    [SerializeField, Min(.001f)] private float tileSize = 5f;
     [SerializeField] private Vector3 gridOrigin;
     [SerializeField] private Vector2Int[] previewCells = {
         new Vector2Int(0,0), new Vector2Int(1,0), new Vector2Int(2,0),
         new Vector2Int(0,1), new Vector2Int(1,1), new Vector2Int(2,1), new Vector2Int(3,1),
         new Vector2Int(1,2), new Vector2Int(2,2), new Vector2Int(3,2)
     };
+    public float TileSize => Mathf.Max(.001f, tileSize);
+    public Transform GeneratedVisualRoot => transform.Find(VisualRoot);
     private const int Q = 100000;
     private static readonly Vector2Int[] Directions = { Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down };
     private const string VisualRoot = "__CloudV61Visuals";
     private sealed class Tile { public Vector3[] v, n; public int[] f; public Vector3Int[] key; public bool[] seam; }
     private struct Cell { public Vector2Int p; public Tile tile; }
+
+    #endregion
+
+    #region 雲生成APIと接続メッシュの構築
 
     [ContextMenu("Build preview clouds")]
     public void BuildPreview() { Rebuild(previewCells, gridOrigin, tileSize); }
@@ -33,15 +41,18 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
     // Call once after the existing map has been generated. Supply actual walkable grid cells.
     // Does not alter the supplied cells or any existing object.
     public void Rebuild(IEnumerable<Vector2Int> floorCells, Vector3 origin, float size)
+    { TryRebuild(floorCells, origin, size); }
+
+    public bool TryRebuild(IEnumerable<Vector2Int> floorCells, Vector3 origin, float size)
     {
         if (floorCells == null || !meshData || !cloudMaterial || size <= 0f)
-        { Debug.LogWarning("Cloud V61: assign mesh data, material, and a positive tile size.", this); return; }
+        { Debug.LogWarning("Cloud V61: assign mesh data, material, and a positive tile size.", this); return false; }
         Tile[,] templates;
         try { templates = ReadData(); }
-        catch (Exception e) { Debug.LogError("Cloud V61 mesh data: " + e.Message, this); return; }
+        catch (Exception e) { Debug.LogError("Cloud V61 mesh data: " + e.Message, this); return false; }
         var cells = new HashSet<Vector2Int>(floorCells);
         ClearVisuals();
-        if (cells.Count == 0) return;
+        if (cells.Count == 0) return false;
         var chunks = new Dictionary<Vector2Int, List<Cell>>();
         var seamNormals = new Dictionary<Vector3Int, Vector3>();
         int chunkWidth = Mathf.Clamp(chunkSize, 1, 12);
@@ -101,10 +112,20 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
             go.transform.SetParent(root.transform, false); go.transform.localPosition = new Vector3(chunkOrigin.x * size, 0f, chunkOrigin.y * size);
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = go.GetComponent<MeshRenderer>(); renderer.sharedMaterial = cloudMaterial;
-            var block = new MaterialPropertyBlock(); block.SetFloat("_TileSize", size); renderer.SetPropertyBlock(block);
+            var block = new MaterialPropertyBlock(); block.SetFloat("_TileSize", size);
+            // Always use the shader's original world-coordinate pastel colors.
+            // Explicit overrides also work with materials saved in the previous palette mode.
+            block.SetFloat("_UseCellColors", 0f);
+            block.SetFloat("_UseSolidColor", 0f);
+            renderer.SetPropertyBlock(block);
         }
         Debug.Log("Cloud V61: " + cells.Count + " tiles, " + chunks.Count + " render chunks.", this);
+        return true;
     }
+
+    #endregion
+
+    #region 凹凸・座標変換・バリエーション
 
     // Same global function as the Blender merged preview. Never changes X/Z or collision.
     private static void CloudHeight(float x, float z, out float h, out float gx, out float gz)
@@ -120,6 +141,10 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
     {
         unchecked { uint h = (uint)(p.x * 73856093 ^ p.y * 19349663 ^ patternSeed * 83492791); h ^= h >> 16; h *= 0x7feb352dU; h ^= h >> 15; return (int)(h & 1U); }
     }
+    #endregion
+
+    #region メッシュテンプレートの読み込み
+
     private Tile[,] ReadData()
     {
         var result = new Tile[16, 2];
@@ -154,6 +179,10 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
         return result;
     }
 
+    #endregion
+
+    #region 生成オブジェクトの解放
+
     [ContextMenu("Clear preview clouds")]
     public void ClearVisuals()
     {
@@ -168,4 +197,6 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
         }
     }
     private static void DestroySafe(UnityEngine.Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
+    #endregion
+
 }

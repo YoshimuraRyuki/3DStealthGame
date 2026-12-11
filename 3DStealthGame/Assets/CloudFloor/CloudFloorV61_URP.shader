@@ -2,6 +2,9 @@ Shader "CORE CARRY/Cloud Floor V6.1 (URP)"
 {
     Properties
     {
+        _UseCellColors ("Use generated connected floor colors", Range(0,1)) = 0
+        _UseSolidColor ("Use single cloud color", Range(0,1)) = 0
+        _SolidColor ("Cloud color", Color) = (0.965,0.957,1,1)
         _White ("Cloud white", Color) = (0.965,0.957,1,1)
         _Blue ("Pastel blue", Color) = (0.780,0.906,0.980,1)
         _Pink ("Pastel pink", Color) = (0.973,0.820,0.910,1)
@@ -19,8 +22,8 @@ Shader "CORE CARRY/Cloud Floor V6.1 (URP)"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            half4 _White, _Blue, _Pink, _Lilac;
-            float _TileSize, _ColorScale, _ColorStrength, _AmbientGlow, _SideGlow;
+            half4 _SolidColor, _White, _Blue, _Pink, _Lilac;
+            float _UseCellColors, _UseSolidColor, _TileSize, _ColorScale, _ColorStrength, _AmbientGlow, _SideGlow;
         CBUFFER_END
         half3 CloudColor(float2 p)
         {
@@ -47,19 +50,21 @@ Shader "CORE CARRY/Cloud Floor V6.1 (URP)"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile _ _FORWARD_PLUS
             #pragma multi_compile_fog
-            struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; };
-            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half3 normalWS:TEXCOORD1; half3 vertexLight:TEXCOORD2; half fog:TEXCOORD3; float4 shadowCoord:TEXCOORD4; };
+            struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; half4 color:COLOR; };
+            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; half3 normalWS:TEXCOORD1; half3 vertexLight:TEXCOORD2; half fog:TEXCOORD3; float4 shadowCoord:TEXCOORD4; half4 color:COLOR; };
             Varyings Vert(Attributes v)
             {
                 Varyings o; VertexPositionInputs p=GetVertexPositionInputs(v.positionOS.xyz);
                 o.positionCS=p.positionCS; o.positionWS=p.positionWS; o.normalWS=TransformObjectToWorldNormal(v.normalOS);
-                o.vertexLight=VertexLighting(p.positionWS,o.normalWS); o.fog=ComputeFogFactor(p.positionCS.z); o.shadowCoord=GetShadowCoord(p); return o;
+                o.vertexLight=VertexLighting(p.positionWS,o.normalWS); o.fog=ComputeFogFactor(p.positionCS.z); o.shadowCoord=GetShadowCoord(p); o.color=v.color; return o;
             }
             half3 DiffuseLight(Light l, half3 n) { return l.color*(saturate(dot(n,l.direction))*l.distanceAttenuation*l.shadowAttenuation); }
             half4 Frag(Varyings i):SV_Target
             {
                 half3 n=normalize(i.normalWS);
                 half3 c=CloudColor(i.positionWS.xz*_ColorScale/max(_TileSize,.001));
+                c=lerp(c,_SolidColor.rgb,saturate(_UseSolidColor));
+                c=lerp(c,i.color.rgb,saturate(_UseCellColors));
                 Light main=GetMainLight(i.shadowCoord);
                 half3 lighting=max(SampleSH(n),half3(.10,.10,.10))+DiffuseLight(main,n)+i.vertexLight;
                 #if defined(_ADDITIONAL_LIGHTS)
