@@ -142,8 +142,8 @@
     <Compile Include="Assets\Scripts\Masataka\UI\MissionManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.EnemySync.cs" />
     <Compile Include="Assets\Scripts\Ryuki\PowerItem.cs" />
-    <Compile Include="Assets\Scripts\Masataka\Coop\CoopTransportSimulation.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\PlayMetrics.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Coop\CoopTransportSimulation.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\EnergyProjectile.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\SoundManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoreDeliveryProgress.cs" />

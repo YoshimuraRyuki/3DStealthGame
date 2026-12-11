@@ -2136,6 +2136,8 @@ MonoBehaviour:
   vpsIp: 160.251.231.139
   myId: 
   myPlayerNumber: 0
+  guestPlayerPrefab: {fileID: 0}
+  preservePlayerModelMaterials: 1
 --- !u!1 &777864025
 GameObject:
   m_ObjectHideFlags: 0
