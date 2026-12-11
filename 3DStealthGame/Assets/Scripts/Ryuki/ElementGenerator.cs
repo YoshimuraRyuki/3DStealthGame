@@ -31,7 +31,8 @@ public class ElementGenerator : MonoBehaviour
     GameObject[] mapTilesList = new GameObject[4];                  // マップタイルリスト
     GameObject[] respawnPointsList = new GameObject[1];             // リスポーン地点リスト
     GameObject wallObjects;                                         // マップ作成用キューブ
-    GameObject floorPrefab;
+    //GameObject floorPrefab;
+    GameObject[] floorPrefabs = new GameObject[4];                   // 雲床リスト
 
     // 仮作成用プレイヤースイッチギミックに必要なアイテム
     public GameObject[] powerItemBlue = new GameObject[1];                 // 青用アイテム               
@@ -74,6 +75,9 @@ public class ElementGenerator : MonoBehaviour
     [SerializeField] private Material transparentRedMaterial;   // 半透明な壁マテリアル
     [SerializeField] private Material transparentBlueMaterial;  // 半透明な壁マテリアル
     [SerializeField] private Material transparentGreenMaterial; // 半透明な壁マテリアル
+
+    [SerializeField] private int floorBlockSize = 3;
+
     #endregion
 
     #region プレイヤー位置管理
@@ -200,7 +204,13 @@ public class ElementGenerator : MonoBehaviour
         // マップ作成用キューブ
         wallObjects = (GameObject)Resources.Load("Prefabs/Ryuki/WallPrefab");
 
-        floorPrefab = (GameObject)Resources.Load("Prefabs/Ryuki/FloorPrefab");
+        //floorPrefab = (GameObject)Resources.Load("Prefabs/Ryuki/FloorPrefab");
+
+        floorPrefabs[0] = (GameObject)Resources.Load("Prefabs/Ryuki/FloorPrefab_1");
+        floorPrefabs[1] = (GameObject)Resources.Load("Prefabs/Ryuki/FloorPrefab_2");
+        floorPrefabs[2] = (GameObject)Resources.Load("Prefabs/Ryuki/FloorPrefab_3");
+        floorPrefabs[3] = (GameObject)Resources.Load("Prefabs/Ryuki/FloorPrefab_4");
+
 
         // コア生成
         coresList[0] = (GameObject)Resources.Load("Prefabs/Ryuki/Heart");
@@ -433,32 +443,89 @@ public class ElementGenerator : MonoBehaviour
     }
 
     /// <summary>
-    /// 床生成（1マスずつ生成）
+    /// 床生成
     /// </summary>
     void GenerateFloor()
     {
-        if (floorPrefab == null) return;
+        if (floorPrefabs == null || floorPrefabs.Length == 0) return;
 
         GameObject floorParent = new GameObject("Floors");
         int width = map.GetLength(0);
         int height = map.GetLength(1);
+        int size = Mathf.Max(1, floorBlockSize);
 
+        bool[,] placed = new bool[width, height];
+
+        // 指定した size × size の正方形単位で4パターンからランダム配置
+        for (int y = 0; y < height; y += size)
+        {
+            for (int x = 0; x < width; x += size)
+            {
+                if (CanPlaceSquareFloor(x, y, size, width, height))
+                {
+                    float offset = (size - 1) * 0.5f;
+                    Vector3 centerPos = new Vector3(x + offset, -0.5f, y + offset);
+
+                    // 座標ベースのシードでマルチプレイでも全プレイヤー同じパターンにする
+                    Random.InitState(x * 1000 + y);
+                    GameObject selectedPrefab = floorPrefabs[Random.Range(0, floorPrefabs.Length)];
+                    Quaternion rot = Quaternion.Euler(0, Random.Range(0, 4) * 90f, 0);
+
+                    GameObject bigFloor = Instantiate(selectedPrefab, centerPos, rot, floorParent.transform);
+                    bigFloor.transform.localScale = new Vector3(size, 1f, size);
+
+                    for (int dy = 0; dy < size; dy++)
+                    {
+                        for (int dx = 0; dx < size; dx++)
+                        {
+                            placed[x + dx, y + dy] = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 端数を1×1で埋める
         for (int y = 0; y < height; y++)
         {
             for (int x = 0; x < width; x++)
             {
-                string cell = map[x, y];
-                string type = string.IsNullOrEmpty(cell) ? "0" : cell.Split('_')[0].Trim();
-
-                // 穴（11）以外のマスには床を1マスずつ敷く
-                if (type != "9")
+                if (!placed[x, y] && IsFloorCell(x, y, width, height))
                 {
-                    GameObject floor = Instantiate(floorPrefab, floorParent.transform);
-                    floor.transform.localScale = Vector3.one;
-                    floor.transform.position = new Vector3(x, -0.5f, y);
+                    Vector3 pos = new Vector3(x, -0.5f, y);
+
+                    Random.InitState(x * 1000 + y);
+                    GameObject selectedPrefab = floorPrefabs[Random.Range(0, floorPrefabs.Length)];
+                    Quaternion rot = Quaternion.Euler(0, Random.Range(0, 4) * 90f, 0);
+
+                    GameObject smallFloor = Instantiate(selectedPrefab, pos, rot, floorParent.transform);
+                    smallFloor.transform.localScale = Vector3.one;
                 }
             }
         }
+    }
+
+    bool CanPlaceSquareFloor(int startX, int startY, int size, int width, int height)
+    {
+        for (int dy = 0; dy < size; dy++)
+        {
+            for (int dx = 0; dx < size; dx++)
+            {
+                if (!IsFloorCell(startX + dx, startY + dy, width, height))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    bool IsFloorCell(int x, int y, int width, int height)
+    {
+        if (x < 0 || x >= width || y < 0 || y >= height) return false;
+        string cell = map[x, y];
+        string type = string.IsNullOrEmpty(cell) ? "0" : cell.Split('_')[0].Trim();
+        return type != "9";
     }
 
     public void RebakeNavMesh()

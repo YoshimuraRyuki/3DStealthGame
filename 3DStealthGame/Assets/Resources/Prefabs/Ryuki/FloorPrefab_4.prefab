@@ -14,7 +14,7 @@ GameObject:
   - component: {fileID: 8543623953587136872}
   - component: {fileID: 7470064487957191490}
   m_Layer: 0
-  m_Name: FloorPrefab
+  m_Name: FloorPrefab_4
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
