@@ -1,16 +1,16 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using UnityEngine.UI;
 using System.Collections;
 using UnityEngine.Networking;
 using UnityEngine.EventSystems;
 
 /// <summary>
-/// ƒ‹[ƒ€‘I‘ğ‰æ–Ê‚ğŠÇ—‚·‚éB
-/// ƒT[ƒo[‚©‚çƒ‹[ƒ€ˆê——‚ğæ“¾‚µA‘I‘ğ‚µ‚½ƒ‹[ƒ€‚ÖÚ‘±‚·‚éB
+/// ãƒ«ãƒ¼ãƒ é¸æŠç”»é¢ã‚’ç®¡ç†ã™ã‚‹ã€‚
+/// ã‚µãƒ¼ãƒãƒ¼ã‹ã‚‰ãƒ«ãƒ¼ãƒ ä¸€è¦§ã‚’å–å¾—ã—ã€é¸æŠã—ãŸãƒ«ãƒ¼ãƒ ã¸æ¥ç¶šã™ã‚‹ã€‚
 /// </summary>
 public class RoomSelectManager : MonoBehaviour
 {
-	#region ƒf[ƒ^\‘¢
+	#region ãƒ‡ãƒ¼ã‚¿æ§‹é€ 
 
 	[System.Serializable]
 	public class RoomInfo
@@ -29,40 +29,40 @@ public class RoomSelectManager : MonoBehaviour
 
 	#endregion
 
-	#region ƒCƒ“ƒXƒyƒNƒ^[İ’è
+	#region ã‚¤ãƒ³ã‚¹ãƒšã‚¯ã‚¿ãƒ¼è¨­å®š
 
-	[Header("ƒT[ƒo[")]
+	[Header("ã‚µãƒ¼ãƒãƒ¼")]
 	public string serverBaseUrl = "https://stealth-game-server.onrender.com";
 
-	[Header("ƒ‹[ƒ€ˆê——")]
+	[Header("ãƒ«ãƒ¼ãƒ ä¸€è¦§")]
 	public Button[] roomButtons;
 	public Text[] roomLabels;
 
-	[Header("ƒpƒlƒ‹")]
+	[Header("ãƒ‘ãƒãƒ«")]
 	public GameObject roomSelectPanel;
 	public GameObject readyPanel;
 	public GameObject titlePanel;
 
-	[Header("ƒƒ“ƒo[•\¦")]
+	[Header("ãƒ¡ãƒ³ãƒãƒ¼è¡¨ç¤º")]
 	public RoomMemberPanel roomMemberPanel;
 
-	[Header("‰ŠúƒtƒH[ƒJƒX")]
+	[Header("åˆæœŸãƒ•ã‚©ãƒ¼ã‚«ã‚¹")]
 	[SerializeField] private GameObject roomButton;
 	[SerializeField] private GameObject readyPanelButton;
 
-	[Header("€”õƒ{ƒ^ƒ“")]
+	[Header("æº–å‚™ãƒœã‚¿ãƒ³")]
 	[SerializeField] private Button readyButton;
 
 	#endregion
 
-	#region “à•”ó‘Ô
+	#region å†…éƒ¨çŠ¶æ…‹
 
 	private WebSocketClient _wsClient;
 	private string _selectedRoomId;
 
 	#endregion
 
-	#region UnityƒCƒxƒ“ƒg
+	#region Unityã‚¤ãƒ™ãƒ³ãƒˆ
 
 	private void Start()
 	{
@@ -70,7 +70,7 @@ public class RoomSelectManager : MonoBehaviour
 
 		if (_wsClient == null)
 		{
-			Debug.LogWarning("WebSocketClient ‚ªŒ©‚Â‚©‚è‚Ü‚¹‚ñ");
+			Debug.LogWarning("WebSocketClient ãŒè¦‹ã¤ã‹ã‚Šã¾ã›ã‚“");
 			return;
 		}
 
@@ -79,6 +79,8 @@ public class RoomSelectManager : MonoBehaviour
 
 		InvokeRepeating(nameof(FetchRoomList), 0f, 3f);
 	}
+
+	private void OnDisable() { fetchingRoomList = false; }
 
 	private void OnDestroy()
 	{
@@ -92,7 +94,7 @@ public class RoomSelectManager : MonoBehaviour
 
 	#endregion
 
-	#region ŒöŠJƒƒ\ƒbƒh
+	#region å…¬é–‹ãƒ¡ã‚½ãƒƒãƒ‰
 
 	public void ShowRoomSelect()
 	{
@@ -105,7 +107,7 @@ public class RoomSelectManager : MonoBehaviour
 
 		if (string.IsNullOrEmpty(_wsClient.GetPlayerName()))
 		{
-			Debug.LogWarning("–¼‘O‚ª“ü—Í‚³‚ê‚Ä‚¢‚Ü‚¹‚ñ");
+			Debug.LogWarning("åå‰ãŒå…¥åŠ›ã•ã‚Œã¦ã„ã¾ã›ã‚“");
 			return;
 		}
 
@@ -146,7 +148,7 @@ public class RoomSelectManager : MonoBehaviour
 
 	#endregion
 
-	#region ‰Šú‰»
+	#region åˆæœŸåŒ–
 
 	private void SetupReadyButton()
 	{
@@ -170,13 +172,13 @@ public class RoomSelectManager : MonoBehaviour
 		}
 		else
 		{
-			Debug.LogWarning("[RoomSelectManager] WebSocketClient ‚ªŒ©‚Â‚©‚è‚Ü‚¹‚ñBInspector ‚Ì serverBaseUrl ‚ğg—p‚µ‚Ü‚·B");
+			Debug.LogWarning("[RoomSelectManager] WebSocketClient ãŒè¦‹ã¤ã‹ã‚Šã¾ã›ã‚“ã€‚Inspector ã® serverBaseUrl ã‚’ä½¿ç”¨ã—ã¾ã™ã€‚");
 		}
 	}
 
 	#endregion
 
-	#region ƒ{ƒ^ƒ“ˆ—
+	#region ãƒœã‚¿ãƒ³å‡¦ç†
 
 	private void OnReadyButtonClicked()
 	{
@@ -227,7 +229,7 @@ public class RoomSelectManager : MonoBehaviour
 
 	#endregion
 
-	#region ƒ‹[ƒ€ˆê——æ“¾
+	#region ãƒ«ãƒ¼ãƒ ä¸€è¦§å–å¾—
 
 	private void FetchRoomList()
 	{
@@ -237,25 +239,39 @@ public class RoomSelectManager : MonoBehaviour
 		StartCoroutine(FetchRoomListCoroutine());
 	}
 
+	private bool fetchingRoomList;
+
 	private IEnumerator FetchRoomListCoroutine()
 	{
-		using (UnityWebRequest req = UnityWebRequest.Get($"{serverBaseUrl}/rooms"))
+		if (fetchingRoomList) yield break;
+		fetchingRoomList = true;
+		try
 		{
-			req.SetRequestHeader("ngrok-skip-browser-warning", "true");
-
-			yield return req.SendWebRequest();
-
-			if (req.result != UnityWebRequest.Result.Success)
+			if (_wsClient != null)
 			{
-				Debug.LogWarning("ƒ‹[ƒ€ˆê——æ“¾¸”s: " + req.error);
-				yield break;
+
+				serverBaseUrl = _wsClient.GetHttpBaseUrl();
 			}
+			using (UnityWebRequest req = UnityWebRequest.Get($"{serverBaseUrl}/rooms"))
+			{
+				req.timeout = 5;
+				req.SetRequestHeader("ngrok-skip-browser-warning", "true");
 
-			string json = "{\"rooms\":" + req.downloadHandler.text + "}";
-			RoomListWrapper wrapper = JsonUtility.FromJson<RoomListWrapper>(json);
+				yield return req.SendWebRequest();
 
-			UpdateRoomButtons(wrapper);
+				if (req.result != UnityWebRequest.Result.Success)
+				{
+					Debug.LogWarning("ãƒ«ãƒ¼ãƒ ä¸€è¦§å–å¾—å¤±æ•—: " + req.error);
+					yield break;
+				}
+
+				string json = "{\"rooms\":" + req.downloadHandler.text + "}";
+				RoomListWrapper wrapper = JsonUtility.FromJson<RoomListWrapper>(json);
+
+				UpdateRoomButtons(wrapper);
+			}
 		}
+		finally { fetchingRoomList = false; }
 	}
 
 	private void UpdateRoomButtons(RoomListWrapper wrapper)
@@ -283,7 +299,7 @@ public class RoomSelectManager : MonoBehaviour
 			RoomInfo room = wrapper.rooms[i];
 			bool isFull = room.current >= room.max;
 
-			roomLabels[i].text = $"{room.name}: {room.current}/{room.max}l";
+			roomLabels[i].text = $"{room.name}: {room.current}/{room.max}äºº";
 			roomButtons[i].interactable = !isFull;
 
 			string roomId = room.id;
@@ -295,7 +311,7 @@ public class RoomSelectManager : MonoBehaviour
 
 	#endregion
 
-	#region ƒtƒH[ƒJƒX
+	#region ãƒ•ã‚©ãƒ¼ã‚«ã‚¹
 
 	private IEnumerator SelectRoomButton()
 	{

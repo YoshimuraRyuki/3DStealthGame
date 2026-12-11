@@ -120,6 +120,7 @@ public sealed partial class CoopGameSession
         if (path != null) path.ResetPath();
         foreach (var pusher in FindObjectsOfType<CoopThreadCorePusher>()) pusher.ResetHistory();
         fallRevision = reset.revision; pendingFallReset = null;
+        if (Transport != null) Transport.ResetSimulation();
         fallLockUntil = Time.unscaledTime + 0.2f;
         Physics.SyncTransforms();
         return true;

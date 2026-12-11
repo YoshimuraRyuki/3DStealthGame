@@ -16,6 +16,7 @@ public sealed class CoopChain : MonoBehaviour
     // Restrict outward motion before Rigidbody integration. Tangential/inward movement is free.
     public Vector3 LimitVelocity(Transform local, Vector3 velocity, float dt)
     {
+        if (CoopGameSession.Instance != null && CoopGameSession.Instance.UnifiedTransportActive) return velocity;
         Vector3 routed;
         var path = CoopThreadPath.Active;
         if (path != null && path.isActiveAndEnabled && path.TryLimitVelocity(local, velocity, dt, maxDistance, out routed)) return routed;
@@ -34,7 +35,7 @@ public sealed class CoopChain : MonoBehaviour
     private void FixedUpdate()
     {
         var session = CoopGameSession.Instance;
-        if (session == null || !session.Ready || session.Cleared) return;
+        if (session == null || !session.Ready || session.Cleared || session.UnifiedTransportActive) return;
         for (int n = 1; n <= 2; n++)
         {
             Transform actor = session.PlayerByNumber(n);

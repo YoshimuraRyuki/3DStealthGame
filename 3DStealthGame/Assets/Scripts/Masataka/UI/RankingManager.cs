@@ -41,19 +41,7 @@ public class RankingManager : MonoBehaviour
 		var wsClient = FindObjectOfType<WebSocketClient>();
 		if (wsClient != null)
 		{
-			switch (wsClient.serverMode)
-			{
-				case WebSocketClient.ServerMode.VirtualBox:
-					serverUrl = "http://192.168.56.102:8080"; break;
-				case WebSocketClient.ServerMode.LocalHost:
-					serverUrl = "http://localhost:8080"; break;
-				case WebSocketClient.ServerMode.Ngrok:
-					serverUrl = wsClient.ngrokUrl; break;
-				case WebSocketClient.ServerMode.Render:
-					serverUrl = "https://stealth-game-server.onrender.com"; break;
-				case WebSocketClient.ServerMode.FlyIO:
-					serverUrl = "https://stealth-game-server.fly.dev"; break;
-			}
+			serverUrl = wsClient.GetHttpBaseUrl();
 		}
 	}
 
@@ -77,6 +65,12 @@ public class RankingManager : MonoBehaviour
 	/// <summary>スコアを送信し、完了後にランキングを取得する</summary>
 	private IEnumerator SubmitCoroutine(string playerName, float clearTime, int missionCount)
 	{
+		var client = FindObjectOfType<WebSocketClient>();
+		if (client != null)
+		{
+
+			serverUrl = client.GetHttpBaseUrl();
+		}
 		string json = JsonUtility.ToJson(new ScorePayload
 		{
 			name = playerName,
@@ -103,6 +97,12 @@ public class RankingManager : MonoBehaviour
 	/// <summary>サーバーからランキングを取得して表示する</summary>
 	private IEnumerator FetchAndShow()
 	{
+		var client = FindObjectOfType<WebSocketClient>();
+		if (client != null)
+		{
+
+			serverUrl = client.GetHttpBaseUrl();
+		}
 		using var getReq = UnityEngine.Networking.UnityWebRequest.Get(serverUrl + "/ranking");
 		yield return getReq.SendWebRequest();
 

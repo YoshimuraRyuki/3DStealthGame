@@ -26,8 +26,8 @@ public sealed class CoopThreadPath : MonoBehaviour
     public float RoutedLength => routedLength;
     public bool HasEndpoints { get; private set; }
     public bool IsValid { get; private set; }
-    public int Revision => IsReplica ? replicaRevision : solver.Revision;
-    public IReadOnlyList<Vector3> Points => IsReplica ? replicaPoints : solver.Points;
+    public int Revision => IsReplica ? replicaRevision : (transportOwned ? transportRevision : solver.Revision);
+    public IReadOnlyList<Vector3> Points => IsReplica ? replicaPoints : (transportOwned ? (IReadOnlyList<Vector3>)transportPoints : solver.Points);
     public bool IsReplica { get; private set; }
     private int replicaRevision;
     private readonly List<Vector3> replicaPoints = new List<Vector3>();
@@ -41,6 +41,62 @@ public sealed class CoopThreadPath : MonoBehaviour
         cornerCount = Mathf.Max(0, replicaPoints.Count - 2);
         routedLength = CoopThreadPathSolver.Length(replicaPoints);
         debugStatus = IsValid ? "ホスト確定経路を表示" : "ホスト経路なし";
+    }
+    private bool transportOwned;
+    private int transportRevision;
+    private readonly List<Vector3> transportPoints = new List<Vector3>();
+    internal void CommitTransport(CoopThreadPathSolver route)
+    {
+        transportOwned = true; IsReplica = false; transportPoints.Clear();
+        if (route != null) transportPoints.AddRange(route.Points);
+        IsValid = HasEndpoints = transportPoints.Count >= 2;
+        transportRevision = route != null ? route.Revision : 0;
+        cornerCount = Mathf.Max(0, transportPoints.Count - 2);
+        routedLength = CoopThreadPathSolver.Length(transportPoints);
+        debugStatus = IsValid ? "運搬シミュレーション確定経路" : "運搬の端点待ち";
+    }
+    internal List<CoopThreadPathSolver.Wall> TransportWalls(Vector3 a, Vector3 b, CoopThreadPathSolver history)
+    {
+        var result = new List<CoopThreadPathSolver.Wall>();
+        if (wrapWalls)
+        {
+            Vector3 center = (a + b) * 0.5f;
+            float radius = Vector3.Distance(a, b) * 0.5f + Mathf.Max(0.5f, searchMargin);
+            var boxes = new List<BoxCollider>();
+            foreach (var candidate in Physics.OverlapSphere(center, radius, wallLayers, QueryTriggerInteraction.Ignore))
+            {
+                var box = candidate as BoxCollider;
+                if (box == null || !box.enabled || box.isTrigger || box.GetComponentInParent<PlayerController>() != null ||
+                    box.GetComponentInParent<Core>() != null || box.GetComponentInParent<EnemyManager>() != null ||
+                    box.GetComponentInParent<CoopThreadWrapTarget>() != null ||
+                    (box.attachedRigidbody != null && !box.attachedRigidbody.isKinematic) ||
+                    Mathf.Abs(Vector3.Dot(box.transform.up, Vector3.up)) < 0.999f) continue;
+                if (box.bounds.max.y <= center.y + 0.01f || box.bounds.min.y >= center.y - 0.01f) continue;
+                boxes.Add(box);
+            }
+            foreach (var pair in trackedWalls)
+                if (pair.Value != null && pair.Value.enabled && pair.Value.gameObject.activeInHierarchy &&
+                    history.HasPinsFor(pair.Key) && !boxes.Contains(pair.Value)) boxes.Add(pair.Value);
+            boxes.Sort((x, y) => x.GetInstanceID().CompareTo(y.GetInstanceID()));
+            foreach (var box in boxes)
+            {
+                if (result.Count >= maxWalls) break;
+                Vector3 c = box.transform.TransformPoint(box.center);
+                Vector3 x = CoopThreadPushMath.Flat(box.transform.TransformVector(Vector3.right * (box.size.x * 0.5f)));
+                Vector3 z = CoopThreadPushMath.Flat(box.transform.TransformVector(Vector3.forward * (box.size.z * 0.5f)));
+                x += x.normalized * Mathf.Max(0.01f, cornerClearance); z += z.normalized * Mathf.Max(0.01f, cornerClearance); c.y = center.y;
+                var corners = new[] { c - x - z, c + x - z, c + x + z, c - x + z };
+                Vector3 e = corners[1] - corners[0], f = corners[2] - corners[1];
+                if (e.x * f.z - e.z * f.x < 0f) System.Array.Reverse(corners);
+                result.Add(new CoopThreadPathSolver.Wall(box.GetInstanceID(), corners)); trackedWalls[box.GetInstanceID()] = box;
+            }
+        }
+        if (wrapTargets)
+            foreach (var target in CoopThreadWrapTarget.Active)
+                if (target != null && target.isActiveAndEnabled && target.gameObject.activeInHierarchy &&
+                    (target.InRange(a, b, searchMargin) || history.HasPinsFor(target.GetInstanceID())))
+                    result.Add(target.Build((a.y + b.y) * 0.5f, cornerClearance));
+        return result;
     }
     private CoopThreadVisual visual;
     private readonly CoopThreadPathSolver solver = new CoopThreadPathSolver();
@@ -87,9 +143,11 @@ public sealed class CoopThreadPath : MonoBehaviour
             gameObject.AddComponent<CoopThreadEncirclementDetector>();
     }
     private void OnDisable() { if (Active == this) Active = null; ResetPath(); }
-    public void ResetPath() { replicaPoints.Clear(); solver.Reset(); trackedWalls.Clear(); targetSamples.Clear(); IsValid = HasEndpoints = hadPath = false; lastFrame = -1; cornerCount = wrapTargetCount = 0; routedLength = 0f; }
+    public void ResetPath() { transportOwned = false; transportPoints.Clear(); replicaPoints.Clear(); solver.Reset(); trackedWalls.Clear(); targetSamples.Clear(); IsValid = HasEndpoints = hadPath = false; lastFrame = -1; cornerCount = wrapTargetCount = 0; routedLength = 0f; }
     public bool Refresh()
     {
+        if (CoopGameSession.Instance != null && CoopGameSession.Instance.UnifiedTransportActive && CoopGameSession.Instance.IsHost)
+            return transportOwned && IsValid;
         if (visual == null) visual = GetComponent<CoopThreadVisual>();
         var session = CoopGameSession.Instance;
         if (session != null && !session.IsHost)
@@ -113,8 +171,7 @@ public sealed class CoopThreadPath : MonoBehaviour
         Vector3 rootA = PlayerRoot(first).position, rootB = PlayerRoot(second).position;
         // 腕のアニメーションの大きな変化をプレイヤーのワープと誤認しない。
         if (hadPath && (oldFirst != first || oldSecond != second ||
-            CoopThreadCorePusher.ShouldResetForMove(PlayerRoot(first), oldFirstRootPosition, 3f) ||
-            CoopThreadCorePusher.ShouldResetForMove(PlayerRoot(second), oldSecondRootPosition, 3f))) solver.Reset();
+            (rootA - oldFirstRootPosition).sqrMagnitude > 9f || (rootB - oldSecondRootPosition).sqrMagnitude > 9f)) solver.Reset();
         oldFirstRootPosition = rootA; oldSecondRootPosition = rootB;
         HasEndpoints = true; oldFirst = first; oldSecond = second;
         oldStart = a; oldEnd = b; hadPath = true;

@@ -52,6 +52,8 @@ public sealed class NativeCoreNetwork
                 InitialPosition = pair.Value.transform.position, InitialRotation = pair.Value.transform.rotation };
             entries.Add(pair.Key, entry);
             byCore.Add(pair.Value, entry);
+            if (session.useUnifiedTransport && pair.Value.GetComponent<CoopThreadPushCore>() == null)
+                pair.Value.gameObject.AddComponent<CoopThreadPushCore>();
         }
     }
 

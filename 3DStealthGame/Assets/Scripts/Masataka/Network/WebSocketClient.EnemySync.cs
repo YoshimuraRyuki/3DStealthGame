@@ -20,6 +20,18 @@ public partial class WebSocketClient
     private readonly Dictionary<string, EnemySyncEntry> enemySyncByKey = new Dictionary<string, EnemySyncEntry>();
     private readonly List<EnemySyncEntry> enemySyncEntries = new List<EnemySyncEntry>();
 
+    public void NotifyTransportMovement(GameObject actor, Vector3 velocity)
+    {
+        if (!IsHostPlayer() || actor == null || actor == myPlayer || velocity.sqrMagnitude <= 0.0225f) return;
+        EnsureEnemyObjectsLoaded();
+        foreach (var entry in enemySyncEntries)
+        {
+            if (entry.Object == null || !entry.Object.activeInHierarchy) continue;
+            var enemy = entry.Object.GetComponent<EnemyManager>();
+            if (enemy != null) enemy.HandleSoundFromRemote(actor.transform.position, 1f);
+        }
+    }
+
     private void ResetEnemySync()
     {
         _enemyObjects = null;

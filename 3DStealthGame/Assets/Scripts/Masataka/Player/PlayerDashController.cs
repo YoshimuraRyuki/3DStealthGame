@@ -28,6 +28,7 @@ public sealed class PlayerDashController : MonoBehaviour
 
     private void Update()
     {
+        if (CoopGameSession.Instance != null && CoopGameSession.Instance.UnifiedTransportActive) return;
         if (!dashEnabled || player == null || !player.isLocalPlayer || input == null || Time.timeScale <= 0f) return;
         foreach (InputDevice device in input.devices)
         {
@@ -45,7 +46,7 @@ public sealed class PlayerDashController : MonoBehaviour
         var state = GetComponent<CoopPlayerStateController>();
         if (state != null && (state.IsStunned || state.IsCarrying)) return true;
         var session = CoopGameSession.Instance;
-        return session != null && (!session.Ready || session.Cleared || session.IsResetting);
+        return session != null && (session.UnifiedTransportActive || !session.Ready || session.Cleared || session.IsResetting);
     }
 
     public bool TryStartDash()

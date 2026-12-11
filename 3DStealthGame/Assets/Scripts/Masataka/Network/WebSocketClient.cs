@@ -141,6 +141,7 @@ public partial class WebSocketClient : MonoBehaviour
 		// 相手プレイヤーを補間
 		foreach (var id in targetPositions.Keys)
 		{
+            if (CoopGameSession.Instance != null && CoopGameSession.Instance.UnifiedTransportActive) continue;
 			if (id == myId) continue;
 			if (!playerObjects.ContainsKey(id)) continue;
 			var obj = playerObjects[id];

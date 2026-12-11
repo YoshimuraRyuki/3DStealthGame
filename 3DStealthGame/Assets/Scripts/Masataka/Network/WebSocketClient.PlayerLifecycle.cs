@@ -32,19 +32,25 @@ public partial class WebSocketClient
 		//Debug.Log($"SpawnRemotePlayer: id={player.id}, player_number={player.player_number}");
 		if (playerObjects.ContainsKey(player.id)) return;
 
-		GameObject newPlayer = Instantiate(playerPrefab);
+		GameObject spawnPrefab = GetPlayerPrefab(player.player_number);
+		if (spawnPrefab == null) return;
+        // The host owns both players in unified transport. Seed the remote actor
+        // from the same map spawn as HandleInitMessage, not the lobby/server position.
+        Vector3 spawnPosition;
+        bool hasMapSpawn = spawnPositions.TryGetValue(player.player_number, out spawnPosition);
+        if (!hasMapSpawn)
+        {
+            if (player.position == null)
+            {
+                Debug.LogError($"[RemoteSpawn] Player{player.player_number}の開始位置がありません。");
+                return;
+            }
+            spawnPosition = new Vector3(player.position.x, player.position.y, player.position.z);
+        }
+        GameObject newPlayer = Instantiate(spawnPrefab, spawnPosition, spawnPrefab.transform.rotation);
 		newPlayer.tag = "Player" + player.player_number;
 
-		if (player.player_number == 1)
-		{
-			newPlayer.GetComponentInChildren<Renderer>().material = localPlayerMaterial;
-			AddOutlineMaterial(newPlayer, localPlayerOutlineMaterial);
-		}
-		else
-		{
-			newPlayer.GetComponentInChildren<Renderer>().material = remotePlayerMaterial;
-			AddOutlineMaterial(newPlayer, remotePlayerOutlineMaterial);
-		}
+		ApplyPlayerAppearance(newPlayer, player.player_number);
 
 		AudioListener remoteListener = newPlayer.GetComponent<AudioListener>();
 		if (remoteListener != null) Destroy(remoteListener);
@@ -55,10 +61,18 @@ public partial class WebSocketClient
 		var col = newPlayer.GetComponent<Collider>();
 		if (col != null) col.enabled = true;
 		var rb = newPlayer.GetComponent<Rigidbody>();
-		if (rb != null) { rb.isKinematic = true; rb.useGravity = false; }
-
-		newPlayer.transform.position = new Vector3(player.position.x, player.position.y, player.position.z);
-		playerObjects[player.id] = newPlayer;
+        if (rb != null)
+        {
+            rb.isKinematic = true;
+            rb.useGravity = false;
+            rb.position = spawnPosition;
+        }
+        newPlayer.transform.position = spawnPosition;
+        // A stale lobby move must not pull the freshly placed replica back.
+        targetPositions.Remove(player.id);
+        targetRotations.Remove(player.id);
+        playerObjects[player.id] = newPlayer;
+        Debug.Log($"[RemoteSpawn] Player{player.player_number} マップの開始位置あり={hasMapSpawn} 座標={spawnPosition}");
 		AttachNameTag(newPlayer, player.name, true);
 
 		var eg = FindObjectOfType<ElementGenerator>();

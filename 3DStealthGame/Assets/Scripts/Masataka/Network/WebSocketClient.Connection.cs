@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using NativeWebSocket;
 using System.Text;
 using UnityEngine.SceneManagement;
@@ -73,7 +73,7 @@ public partial class WebSocketClient
 			case ServerMode.FlyIO:
 				return $"wss://stealth-game-server.fly.dev/ws?room_id={roomId}&name={playerName}";
 			case ServerMode.LocalNetwork:
-				return $"ws://{localNetworkIp}:8080/ws?room_id={roomId}&name={playerName}";
+				return ("ws://" + localNetworkIp + ":8080") + $"/ws?room_id={System.Uri.EscapeDataString(roomId)}&name={System.Uri.EscapeDataString(playerName ?? "")}";
 			case ServerMode.VPS:
 				return $"ws://{vpsIp}:8080/ws?room_id={roomId}&name={playerName}";
 			default:
@@ -101,7 +101,7 @@ public partial class WebSocketClient
 				return "https://stealth-game-server.fly.dev";
 
 			case ServerMode.LocalNetwork:
-				return $"http://{localNetworkIp}:8080";
+				return "http://" + localNetworkIp + ":8080";
 
 			case ServerMode.VPS:
 				return $"http://{vpsIp}:8080";
@@ -115,6 +115,8 @@ public partial class WebSocketClient
 	{
 		currentRoomId = roomId;
 		await CloseSocketAsync();
+
+		if (this == null) return;
 
 		var ws = new WebSocket(GetServerUrl(roomId));
 		ws.OnOpen += OnWebSocketOpened;
@@ -136,6 +138,7 @@ public partial class WebSocketClient
 	{
 		await CloseSocketAsync();
 
+
 		if (myPlayer != null) { Destroy(myPlayer); myPlayer = null; }
 		ClearRemotePlayers();
 		myId = null;
@@ -147,6 +150,7 @@ public partial class WebSocketClient
 	public async Task DisconnectAndReset()
 	{
 		await CloseSocketAsync();
+
 
 		if (myPlayer != null) { Destroy(myPlayer); myPlayer = null; }
 		ClearRemotePlayers();
