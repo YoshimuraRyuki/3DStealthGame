@@ -11,7 +11,6 @@ GameObject:
   - component: {fileID: 1012599553532560083}
   - component: {fileID: 1498341943644761089}
   - component: {fileID: 4766069670868281360}
-  - component: {fileID: 8543623953587136872}
   - component: {fileID: 7470064487957191490}
   m_Layer: 0
   m_Name: FloorPrefab_3
@@ -63,7 +62,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 7210e106ed5b1194f965bb6d2eb10bdc, type: 2}
+  - {fileID: 2100000, guid: 3f28a9bde4134252b31fa40692a51415, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -85,20 +84,6 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!114 &8543623953587136872
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1872281809037822844}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: eb6664efa223bac4f90a8fa0974e8e50, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  topMaterial: {fileID: 2100000, guid: 7210e106ed5b1194f965bb6d2eb10bdc, type: 2}
-  sideMaterial: {fileID: 2100000, guid: 1acf0c9962c5c5647b2efa7042087de2, type: 2}
 --- !u!65 &7470064487957191490
 BoxCollider:
   m_ObjectHideFlags: 0

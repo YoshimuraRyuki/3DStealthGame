@@ -5964,6 +5964,7 @@ GameObject:
   - component: {fileID: 1484845754}
   - component: {fileID: 1484845752}
   - component: {fileID: 1484845755}
+  - component: {fileID: 10000000001}
   m_Layer: 0
   m_Name: StageMake
   m_TagString: Untagged
@@ -5983,6 +5984,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eef2ace3c8bd3924bb220c94dd87d54e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  cloudFloorBuilder: {fileID: 10000000001}
   powerItemBlue:
   - {fileID: 0}
   powerItemGreen:
@@ -5991,7 +5993,7 @@ MonoBehaviour:
   transparentRedMaterial: {fileID: 2100000, guid: 8e74d870ba7780b43a94b73d4e9b69c5, type: 2}
   transparentBlueMaterial: {fileID: 2100000, guid: 9ef35e2ec4a707046ae2031092c492d6, type: 2}
   transparentGreenMaterial: {fileID: 2100000, guid: 0ebb9856df730cb46b54f37bdd65b16d, type: 2}
-  floorBlockSize: 3
+  floorScale: 3
   miniMapMaskRect: {fileID: 1070339475}
   map2DRect: {fileID: 1655844094}
   enemyViewPrefab: {fileID: 5600239884965558956, guid: cb5b4d906db438946befd9dabf1bee9d, type: 3}
@@ -8019,6 +8021,35 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2134116286}
   m_CullTransparentMesh: 1
+--- !u!114 &10000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1484845750}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d43b5002156dab44787318d9491aa8bf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  meshData: {fileID: 4900000, guid: 76da7f4aa6acf6449bfb21646f662428, type: 3}
+  cloudMaterial: {fileID: 2100000, guid: 7c1a7608d79940bea9aa49c1ee715be9, type: 2}
+  chunkSize: 6
+  patternSeed: 12345
+  tileSize: 1
+  gridOrigin: {x: 0, y: 0, z: 0}
+  previewCells:
+  - {x: 0, y: 0}
+  - {x: 1, y: 0}
+  - {x: 2, y: 0}
+  - {x: 0, y: 1}
+  - {x: 1, y: 1}
+  - {x: 2, y: 1}
+  - {x: 3, y: 1}
+  - {x: 1, y: 2}
+  - {x: 2, y: 2}
+  - {x: 3, y: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
