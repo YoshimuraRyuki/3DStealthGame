@@ -108,6 +108,7 @@
     <Compile Include="Assets\Scripts\Masataka\Managers\ItemManager.cs" />
     <Compile Include="Assets\Scripts\Ryuki\ExtraGravity.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\StaminaItemManager.cs" />
+    <Compile Include="Assets\CloudFloor\CloudFloorV61Builder.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\NameTag.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\AutoAttackTarget.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\TutorialManager.cs" />
@@ -129,8 +130,8 @@
     <Compile Include="Assets\Scripts\Ryuki\WallCollision.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.CoreDeliveryFlow.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopCoreGuestPrediction.cs" />
-    <Compile Include="Assets\Scripts\Ryuki\KeyboardGenerator.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\StaminaGaugeUI.cs" />
+    <Compile Include="Assets\Scripts\Ryuki\KeyboardGenerator.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Lobby.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadEncirclementDetector.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadLegacyVisualBridge.cs" />
@@ -180,6 +181,7 @@
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile Overlay.shader" />
     <None Include="Assets\JMO Assets\Cartoon FX Remaster\CFXR Assets\Shaders\CFXR_SETTINGS.cginc" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_Bitmap.shader" />
+    <None Include="Assets\CloudFloor\CloudFloorV61_BuiltIn.shader" />
     <None Include="Assets\JMO Assets\Cartoon FX Remaster\CFXR Assets\Shaders\CFXR.cginc" />
     <None Include="Assets\TextMesh Pro\Shaders\TMPro_Mobile.cginc" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF SSD.shader" />
@@ -201,6 +203,7 @@
     <None Include="Assets\Resources\Masataka\Thread\ThreadVisual.shader" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF-Mobile Masking.shader" />
     <None Include="Assets\Shaders\ShaderPack.txt" />
+    <None Include="Assets\CloudFloor\CloudFloorV61_URP.shader" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF Overlay.shader" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_Bitmap-Mobile.shader" />
     <None Include="Assets\JMO Assets\Cartoon FX Remaster\CFXR Assets\Shaders\CFXR_URP.cginc" />
