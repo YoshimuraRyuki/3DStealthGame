@@ -28,10 +28,10 @@ public class MapEditorWindow : EditorWindow
 
     #region マップデータ
 
-    int rows = 100;                                     // 縦100マス
-    int cols = 50;                                      // 横50マス
+    int rows = 70;                                      // 縦70マス
+    int cols = 70;                                      // 横70マス
     string[,] mapData;                                  // マップデータを保持する2次元配列
-    string csvFilePath = "Assets/Resources/map.csv";   // CSVファイルの保存パス
+    string csvFilePath = "Assets/Resources/map.csv";    // CSVファイルの保存パス
     #endregion
 
     #region エディタUI関連
@@ -39,7 +39,9 @@ public class MapEditorWindow : EditorWindow
     MapObjectType selectedType = MapObjectType.Floor;  // 初期のマップタイル
     int selectedGimmickID = -1;                        // 現在選択されている配置オブジェクトのID
     Vector2 scrollPosition;                            // スクロール位置管理
-    const float cellSize = 22f;                        // 正方形マスサイズ定義
+    float cellSize = 22f;                       // 正方形マスサイズ定義
+    const float minCellSize = 6f;                       // 最小サイズ（全体表示用）
+    const float maxCellSize = 36f;                      // 最大サイズ
 
     // スタイルのキャッシュ用
     private GUIStyle centerLabelStyleWhite;
@@ -69,12 +71,15 @@ public class MapEditorWindow : EditorWindow
 
     void ResetMap()
     {
+        rows = 70;
+        cols = 70;
+
         mapData = new string[rows, cols];
         for (int r = 0; r < rows; r++)
         {
             for (int c = 0; c < cols; c++)
             {
-                mapData[r, c] = "0"; // 最初は壁(0)で埋める
+                mapData[r, c] = "1";
             }
         }
     }
@@ -122,7 +127,7 @@ public class MapEditorWindow : EditorWindow
         EditorGUILayout.BeginVertical("box");
         GUILayout.Label("配置するオブジェクト、IDを選択", EditorStyles.boldLabel);
 
-        // --- オブジェクト選択 ＋ プレビュー表示エリア ---
+        // オブジェクト選択 ＋ プレビュー表示エリア
         EditorGUILayout.BeginHorizontal();
 
         // オブジェクトタイプをドロップダウンで選択
@@ -151,12 +156,36 @@ public class MapEditorWindow : EditorWindow
         if (GUILayout.Button("クリア", GUILayout.Height(25))) { if (EditorUtility.DisplayDialog("確認", "マップを初期化しますか？", "はい", "いいえ")) ResetMap(); }
         EditorGUILayout.EndHorizontal();
 
+        // ズーム機能
+        EditorGUILayout.BeginHorizontal();
+        cellSize = EditorGUILayout.Slider("ズーム（マスサイズ）", cellSize, minCellSize, maxCellSize);
+        if (GUILayout.Button("全体表示", GUILayout.Width(80)))
+        {
+            // ウィンドウの縦横どちらにも収まるサイズを自動計算
+            float fitWidth = (position.width - 40f) / cols;
+            float fitHeight = (position.height - 230f) / rows;
+            cellSize = Mathf.Clamp(Mathf.Min(fitWidth, fitHeight), minCellSize, maxCellSize);
+        }
+        if (GUILayout.Button("標準 (22)", GUILayout.Width(80)))
+        {
+            cellSize = 22f;
+        }
+        EditorGUILayout.EndHorizontal();
+
         EditorGUILayout.Space();
 
         // マップ編集グリッドエリア
         GUILayout.Label("マップグリッド(クリックまたはドラッグして配置)", EditorStyles.boldLabel);
 
         Event currentEvent = Event.current;
+
+        // Ctrl + マウスホイールで拡大縮小
+        if (currentEvent.type == EventType.ScrollWheel && currentEvent.control)
+        {
+            cellSize = Mathf.Clamp(cellSize - currentEvent.delta.y * 1.0f, minCellSize, maxCellSize);
+            currentEvent.Use();
+            Repaint();
+        }
 
         // ドラッグ状態の管理
         if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0)
@@ -168,7 +197,7 @@ public class MapEditorWindow : EditorWindow
             isDragging = false;
         }
 
-        scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition, GUILayout.Width(position.width - 20), GUILayout.Height(position.height - 190));
+        scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition, GUILayout.Width(position.width - 20), GUILayout.Height(position.height - 215));
 
         // グリッド全体の領域サイズを計算して確保
         float totalWidth = cols * cellSize;
@@ -192,7 +221,7 @@ public class MapEditorWindow : EditorWindow
             }
         }
 
-        // --- 画面に見えている領域だけを描画（軽量化） ---
+        // 画面に見えている領域だけを描画
         int startRow = Mathf.Max(0, Mathf.FloorToInt(viewRect.y / cellSize));
         int endRow = Mathf.Min(rows, Mathf.CeilToInt((viewRect.y + viewRect.height) / cellSize));
         int startCol = Mathf.Max(0, Mathf.FloorToInt(viewRect.x / cellSize));
