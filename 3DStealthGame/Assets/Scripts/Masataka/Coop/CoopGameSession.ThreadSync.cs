@@ -17,7 +17,11 @@ public sealed partial class CoopGameSession
         Debug.LogWarning("[ThreadSync] 更新を拒否: " + error + " sequence=" + sequence);
     }
     public void NotifyThreadDefeat()
-    { if (IsHost) { pendingThreadDefeat = true; nextSnapshot = 0f; } }
+    {
+        if (!IsHost) return;
+        if (UnifiedTransportActive) Transport.ResetThreadToStraight();
+        pendingThreadDefeat = true; nextSnapshot = 0f;
+    }
 
     // Called at order 650, after the exact displayed path (500) and enclosure evaluation (600).
     public void FlushThreadSnapshot()
@@ -39,6 +43,8 @@ public sealed partial class CoopGameSession
                 delivery_protocol = 1, elapsed = ElapsedSeconds,
                 delivered_cores = delivery.Delivered, total_cores = delivery.Total,
                 native_core_protocol = 1, native_cores = nativeCores.Capture(),
+                transport_protocol = UnifiedTransportActive ? 1 : 0,
+                transport_players = UnifiedTransportActive ? Transport.CapturePlayers() : null,
                 thread_protocol = 1, thread = CaptureThreadState(),
                 thread_enemies = network.CaptureThreadEnemyStates(), thread_critical = pendingThreadDefeat,
                 impacts = recentImpacts.ToArray(),
@@ -68,6 +74,7 @@ public sealed partial class CoopGameSession
         var state = waitingThreadFrame;
         if (state == null || CoopThreadPath.Active == null ||
             !nativeCores.CanPresentThreadFrame(state.native_cores) || !network.CanApplyThreadEnemyStates(state.thread_enemies)) return;
+        if (UnifiedTransportActive && !Transport.CanPresent(state.transport_players)) return;
         var reset = state.fall_reset;
         if (reset != null && reset.revision > fallRevision)
         {
@@ -86,6 +93,7 @@ public sealed partial class CoopGameSession
             guestDelivered = state.delivered_cores; guestTotal = state.total_cores;
         }
         ReceiveFallReset(state.fall_reset);
+        if (UnifiedTransportActive) Transport.ApplyPlayers(state.transport_players);
         CoopThreadPath.Active.ApplyReplica(state.thread);
         network.ApplyThreadEnemyStates(state.thread_enemies);
         nativeCores.Receive(state.native_core_protocol, state.native_cores, true);

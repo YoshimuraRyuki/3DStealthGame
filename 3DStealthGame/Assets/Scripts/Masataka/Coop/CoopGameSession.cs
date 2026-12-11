@@ -13,6 +13,10 @@ public sealed partial class CoopGameSession : MonoBehaviour
     public bool fastCoreSync = true;
     [Min(0f)] public float staggerSeconds = 1.5f;
     [Min(0f)] public float staggerRecoverySeconds = 1f;
+    [Header("運搬の一括移動制御（ホスト・ゲストで同じ設定）")]
+    public bool useUnifiedTransport = true;
+    public CoopTransportSimulation Transport { get; private set; }
+    public bool UnifiedTransportActive => useUnifiedTransport && Transport != null && Transport.isActiveAndEnabled;
     public bool Cleared { get; private set; }
     [Header("デバッグ用：通常はOFF")]
     public bool allowCorePickup = false;
@@ -76,6 +80,8 @@ public sealed partial class CoopGameSession : MonoBehaviour
         if (GetComponent<CoopThreadSnapshotSync>() == null)
             gameObject.AddComponent<CoopThreadSnapshotSync>();
 
+        Transport = GetComponent<CoopTransportSimulation>();
+        if (Transport == null) Transport = gameObject.AddComponent<CoopTransportSimulation>();
 		if (GetComponent<CoopThreadCorePusher>() == null)
 			gameObject.AddComponent<CoopThreadCorePusher>();
 	}
@@ -116,6 +122,7 @@ public sealed partial class CoopGameSession : MonoBehaviour
         if (delivery.Total == 0) Debug.LogWarning("[Delivery] 搬送対象のCoreがありません。");
         //if (cores.Count == 0) Debug.LogError("コアがない");
     }
+    internal bool IsTransportCore(Core core) => nativeCores != null && nativeCores.IsRegisteredCore(core);
     public bool NativeCoreInputConsumed => nativeCores != null && nativeCores.InputConsumedThisFrame;
     public void RequestNativeCoreInteract(PlayerCoreCarrier carrier)
     {
@@ -280,6 +287,8 @@ public sealed partial class CoopGameSession : MonoBehaviour
         string validationError = CoopThreadSnapshotInbox.ValidationError(state);
         if (validationError != null)
         { WarnThreadValidation(validationError, state.sequence); return; }
+        if (UnifiedTransportActive && (state.transport_protocol != 1 || !CoopTransportSimulation.ValidPlayers(state.transport_players)))
+        { Transport.WarnMissingProtocol(); return; }
         if (!threadInbox.Offer(state)) return;
         appliedSequence = state.sequence; lastSnapshot = Time.unscaledTime; Ready = true;
         ApplyIntroState(state.intro_protocol, state.intro);
@@ -290,6 +299,7 @@ public sealed partial class CoopGameSession : MonoBehaviour
     {
         if (request == null) return;
         if (request.op == "intro_ready") { ReceiveIntroReady(request); return; }
+        if (request.op == "transport_move") { if (UnifiedTransportActive) Transport.ReceiveInput(request); return; }
         if (IntroPaused) return;
         if (!IsHost || !Ready || Cleared || request.session_id != sessionId || !players.TryGetValue(request.sender_id ?? "", out var player) || player == null) return;
         PlayerController controller = player.GetComponent<PlayerController>();

@@ -231,8 +231,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 290dc661c20c41e89304bb98834c5c20, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  heartPage: {fileID: 2800000, guid: 50e91baf0d56f9847992efddb13e0819, type: 3}
-  enemyPage: {fileID: 2800000, guid: ed6942082dd92ae41a10eea4bd6041db, type: 3}
+  heartPage: {fileID: 2800000, guid: 29ed63db0b4d686439161a8983b89808, type: 3}
+  enemyPage: {fileID: 2800000, guid: 8f4e19134e48db646b6f90482f5e27a8, type: 3}
   allowSoloDebug: 0
   captionFont: {fileID: 0}
   imageWidth: 0.84

@@ -74,6 +74,24 @@ public sealed class CoopThreadVisual : MonoBehaviour
     private void LateUpdate()
     {
         var session = CoopGameSession.Instance;
+        if (session != null && session.UnifiedTransportActive)
+        {
+            if (path == null) path = GetComponent<CoopThreadPath>();
+            if (path == null || !path.IsValid || path.Points.Count < 2 || !EnsureRenderer()) { Hide(); return; }
+            Transform firstHand, secondHand;
+            bool handsFound = TryGetEndpoints(out firstHand, out secondHand);
+            // Only short hand connectors are cosmetic. The full committed route is shared by
+            // collision, enclosure and both clients; never replace its authoritative anchors.
+            bool firstConnector = handsFound && (firstHand.position - path.Points[0]).sqrMagnitude > 0.000001f;
+            bool secondConnector = handsFound && (secondHand.position - path.Points[path.Points.Count - 1]).sqrMagnitude > 0.000001f;
+            line.positionCount = path.Points.Count + (firstConnector ? 1 : 0) + (secondConnector ? 1 : 0);
+            int at = 0;
+            if (firstConnector) line.SetPosition(at++, firstHand.position);
+            foreach (var point in path.Points) line.SetPosition(at++, point);
+            if (secondConnector) line.SetPosition(at, secondHand.position);
+            line.widthMultiplier = Mathf.Max(0.001f, width);
+            line.startColor = line.endColor = color; line.enabled = true; settled = false; return;
+        }
         if (session != null && !session.IsHost)
         {
             if (path == null) path = GetComponent<CoopThreadPath>();

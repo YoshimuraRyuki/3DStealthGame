@@ -46,7 +46,8 @@ public partial class WebSocketClient
 			roomMemberPanel.RemoveMember("self");
 			roomMemberPanel.AddOrUpdateMember(myId, playerName, false);
 		}
-		if (playerPrefab == null) return;
+		GameObject spawnPrefab = GetPlayerPrefab(init.player_number);
+		if (spawnPrefab == null) return;
 
 		Vector3 spawnPos;
 
@@ -69,9 +70,9 @@ public partial class WebSocketClient
 		}
 
 		myPlayer = Instantiate(
-			playerPrefab,
+			spawnPrefab,
 			spawnPos,
-			playerPrefab.transform.rotation
+			spawnPrefab.transform.rotation
 		);
 
 		var playerAnimator = myPlayer.GetComponent<Animator>();
@@ -106,16 +107,7 @@ public partial class WebSocketClient
 			}
 		}
 
-		if (IsHostPlayer())
-		{
-			myPlayer.GetComponentInChildren<Renderer>().material = localPlayerMaterial;
-			AddOutlineMaterial(myPlayer, localPlayerOutlineMaterial);
-		}
-		else
-		{
-			myPlayer.GetComponentInChildren<Renderer>().material = remotePlayerMaterial;
-			AddOutlineMaterial(myPlayer, remotePlayerOutlineMaterial);
-		}
+		ApplyPlayerAppearance(myPlayer, init.player_number);
 
 		var elementGenerator = FindObjectOfType<ElementGenerator>();
 		if (elementGenerator != null) elementGenerator.SetRemotePlayerTransform(myPlayer.transform);
@@ -200,6 +192,7 @@ public partial class WebSocketClient
 
 	private void HandlePlayerMoveMessage(string json)
 	{
+        if (CoopGameSession.Instance != null && CoopGameSession.Instance.UnifiedTransportActive) return;
 		var msg = JsonUtility.FromJson<PlayerMoveMessage>(json);
 		if (msg == null || msg.position == null) return;
         if (CoopGameSession.Instance != null && !CoopGameSession.Instance.AcceptFallMove(msg.session_id, msg.reset_revision)) return;

@@ -9,6 +9,7 @@ public partial class WebSocketClient
 {
 	public async void SendPosition()
 	{
+        if (CoopGameSession.Instance != null && CoopGameSession.Instance.UnifiedTransportActive) return;
 		if (myPlayer == null) return;
 
 		var playerController = myPlayer.GetComponent<PlayerController>();

@@ -6,6 +6,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// プレイヤーの移動・動作・足音を管理するクラス。
 /// 自分のプレイヤーのときだけ入力を受け付ける。
+/// 自分のプレイヤーのときだけ入力を受け付ける。
 /// 相手のプレイヤーはサーバーから受け取った位置情報で動く。
 /// </summary>
 public class PlayerController : MonoBehaviour
@@ -43,6 +44,21 @@ public class PlayerController : MonoBehaviour
     private Rigidbody _rb;
     private PlayerDashController dash;
     public bool IsDashing => dash != null && dash.IsDashing;
+    private Vector3 transportVelocity;
+    private bool UsesTransport => CoopGameSession.Instance != null && CoopGameSession.Instance.UnifiedTransportActive;
+    public Vector3 TransportInput => new Vector3(_moveInput.x, 0f, _moveInput.y);
+    public bool TransportCanMove => gameObject.activeInHierarchy && (!isLocalPlayer || enabled) && !IsShotLocked && !isPlayerMoveStop && !isAction && !IsFading;
+    public float TransportAcceleration => Mathf.Max(0.1f, acceleration);
+    public float TransportDeceleration => Mathf.Max(0.1f, deceleration);
+    public void PresentTransport(Vector3 velocity)
+    {
+        transportVelocity = velocity;
+        SetAnimationBool("Run", new Vector2(velocity.x, velocity.z).sqrMagnitude > 0.0225f);
+        SetAnimationBool("Sneak", false);
+        if (velocity.sqrMagnitude > 0.0225f && CoopGameSession.Instance != null && CoopGameSession.Instance.IsHost && isLocalPlayer)
+            MakeSound(transform.position, walkVolume);
+    }
+
     private Vector3 _aimDirection;
     private bool _hasAimDirection;
     private float shotLockUntil;
@@ -77,6 +93,53 @@ public class PlayerController : MonoBehaviour
     public System.Action OnPunchInput;
 
     Animator Am;
+
+    // Prefer the existing root Animator. Ignore inactive models and unconfigured Animators.
+    private Animator ResolveAnimator()
+    {
+        if (CanPresentAnimation(Am)) return Am;
+        Am = GetComponent<Animator>();
+        if (!CanPresentAnimation(Am))
+        {
+            Am = null;
+            foreach (Animator candidate in GetComponentsInChildren<Animator>())
+            {
+                if (!CanPresentAnimation(candidate)) continue;
+                Am = candidate;
+                break;
+            }
+        }
+        if (Am != null) Am.applyRootMotion = false;
+        return Am;
+    }
+
+    private static bool CanPresentAnimation(Animator animator)
+    {
+        return animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null;
+    }
+
+    private static bool HasAnimationParameter(Animator animator, string name, AnimatorControllerParameterType type)
+    {
+        if (animator == null) return false;
+        foreach (AnimatorControllerParameter parameter in animator.parameters)
+            if (parameter.name == name && parameter.type == type) return true;
+        return false;
+    }
+
+    private void SetAnimationBool(string name, bool value)
+    {
+        Animator animator = ResolveAnimator();
+        if (HasAnimationParameter(animator, name, AnimatorControllerParameterType.Bool))
+            animator.SetBool(name, value);
+    }
+
+    private void SetAnimationTrigger(string name)
+    {
+        Animator animator = ResolveAnimator();
+        if (HasAnimationParameter(animator, name, AnimatorControllerParameterType.Trigger))
+            animator.SetTrigger(name);
+    }
+
     GlobalCamera Ca;
     public bool isAnimationStart = false;
 
@@ -102,8 +165,7 @@ public class PlayerController : MonoBehaviour
             _rb.constraints = RigidbodyConstraints.FreezeRotation;
             _rb.interpolation = RigidbodyInterpolation.Interpolate;
         }
-        Am = GetComponent<Animator>();
-        if (Am != null) Am.applyRootMotion = false;
+        ResolveAnimator();
         GameObject mainCamera = GameObject.Find("Main Camera");
         if (mainCamera != null)
             Ca = mainCamera.GetComponent<GlobalCamera>();
@@ -147,11 +209,8 @@ public class PlayerController : MonoBehaviour
 
         bool isActuallyMoving = GetHorizontalSpeed() > 0.15f;
 
-        if (Am != null)
-        {
-            Am.SetBool("Run", isActuallyMoving);
-            Am.SetBool("Sneak", false);
-        }
+        SetAnimationBool("Run", isActuallyMoving);
+        SetAnimationBool("Sneak", false);
 
         if (isActuallyMoving)
             SoundManager.Instance?.StartWalk();
@@ -161,7 +220,7 @@ public class PlayerController : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (!isLocalPlayer) return;
+        if (!isLocalPlayer || UsesTransport) return;
         if (dash != null && dash.TickDash(Time.fixedDeltaTime))
         {
             MakeSound(transform.position, walkVolume);
@@ -206,9 +265,9 @@ public class PlayerController : MonoBehaviour
         if (isPlayerMoveStop)
         {
             _moveInput = Vector2.zero;
-            if (_rb != null) _rb.velocity = Vector3.zero;
-            //Am.SetBool("Run", false);
-            //Am.SetBool("Sneak", false);
+            if (_rb != null && !_rb.isKinematic) _rb.velocity = Vector3.zero;
+            //SetAnimationBool("Run", false);
+            //SetAnimationBool("Sneak", false);
             return;
         }
 
@@ -283,6 +342,7 @@ public class PlayerController : MonoBehaviour
 
     private float GetHorizontalSpeed()
     {
+        if (UsesTransport) return new Vector2(transportVelocity.x, transportVelocity.z).magnitude;
         if (_rb == null) return 0f;
         return new Vector2(_rb.velocity.x, _rb.velocity.z).magnitude;
     }
@@ -320,7 +380,7 @@ public class PlayerController : MonoBehaviour
         if (isAction) return;
         //isAction = true;
         Ca.ActionCameraTrue();
-        Am.SetTrigger("PunchEnemy");
+        SetAnimationTrigger("PunchEnemy");
         lastTrigger = "PunchEnemy";
     }
 
@@ -339,27 +399,28 @@ public class PlayerController : MonoBehaviour
     {
         //if (isAction) return;
         print("スイッチアニメーション起動");
-        //Am.SetBool("Run", false);
-        //Am.SetBool("Sneak", false);
+        //SetAnimationBool("Run", false);
+        //SetAnimationBool("Sneak", false);
         Ca.ActionCameraTrue();
-        Am.SetTrigger("PunchSwitch");
+        SetAnimationTrigger("PunchSwitch");
         lastTrigger = "PunchSwitch";
     }
 
-    /// <summary>
-    /// 現在の動作状態を文字列で返す（同期用）
-    /// </summary>
-    public string GetAnimState()
+	/// <summary>
+	/// 現在の動作状態を文字列で返す（同期用）
+	/// </summary>
+	public string GetAnimState()
     {
-        if (Am.GetBool("Run")) return "run";
-        if (Am.GetBool("Sneak")) return "sneak";
+        Animator animator = ResolveAnimator();
+        if (HasAnimationParameter(animator, "Run", AnimatorControllerParameterType.Bool) && animator.GetBool("Run")) return "run";
+        if (HasAnimationParameter(animator, "Sneak", AnimatorControllerParameterType.Bool) && animator.GetBool("Sneak")) return "sneak";
         return "idle";
     }
 
-    /// <summary>
-    /// アクション終了時にアニメーションイベントから呼ばれる
-    /// </summary>
-    public void EndAction()
+	/// <summary>
+	/// アクション終了時にアニメーションイベントから呼ばれる
+	/// </summary>
+	public void EndAction()
     {
         isAction = false;
     }
@@ -370,7 +431,7 @@ public class PlayerController : MonoBehaviour
     public void EndMove()
     {
         isPlayerMoveStop = false;
-        Am.SetTrigger("Idle");
+        SetAnimationTrigger("Idle");
         Ca.ActionCameraFalse();
     }
 
@@ -402,11 +463,8 @@ public class PlayerController : MonoBehaviour
         _moveInput = Vector2.zero;
         if (_rb != null && !_rb.isKinematic)
             _rb.velocity = new Vector3(0f, _rb.velocity.y, 0f);
-        if (Am != null)
-        {
-            Am.SetBool("Run", false);
-            Am.SetBool("Sneak", false);
-        }
+        SetAnimationBool("Run", false);
+        SetAnimationBool("Sneak", false);
     }
 
     private IEnumerator CheckPosition()

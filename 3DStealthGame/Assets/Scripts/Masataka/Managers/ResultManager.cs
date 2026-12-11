@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -65,6 +65,12 @@ public class ResultManager : MonoBehaviour
 
     private IEnumerator LoadRanking(bool submit, string sessionId, RankingPostRequest packet, bool host)
     {
+        var client = FindObjectOfType<WebSocketClient>();
+        if (client != null)
+        {
+
+            serverBaseUrl = client.GetHttpBaseUrl().TrimEnd('/');
+        }
         if (submit && attemptedSessions.Add(sessionId))
         {
             using (var request = new UnityWebRequest(serverBaseUrl + "/ranking?mode=core_delivery", "POST"))

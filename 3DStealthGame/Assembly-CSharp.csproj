@@ -65,6 +65,8 @@
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerStaggerAnimation.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\LogManager.cs" />
     <Compile Include="Assets\Scripts\Ryuki\RespawnPoint.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.PlayerAppearance.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadCoreRouting.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerData.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Connection.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\RankingManager.cs" />
@@ -92,6 +94,7 @@
     <Compile Include="Assets\Scripts\Ryuki\LavaScroll.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\EnemyLockOnIndicator.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopCoreCheckpointTrigger.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Coop\CoopTransportSolver.cs" />
     <Compile Include="Assets\Scripts\Ryuki\ElementGenerator.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerDashController.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadSnapshotSync.cs" />
@@ -138,6 +141,7 @@
     <Compile Include="Assets\Scripts\Masataka\UI\MissionManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.EnemySync.cs" />
     <Compile Include="Assets\Scripts\Ryuki\PowerItem.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Coop\CoopTransportSimulation.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\PlayMetrics.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\EnergyProjectile.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\SoundManager.cs" />

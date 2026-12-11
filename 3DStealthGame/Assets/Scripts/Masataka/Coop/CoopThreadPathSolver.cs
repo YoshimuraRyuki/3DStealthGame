@@ -26,6 +26,22 @@ internal sealed class CoopThreadPathSolver
     private readonly List<Wall> previousWalls = new List<Wall>();
     private readonly List<Wall> intermediateWalls = new List<Wall>();
     internal int Revision { get; private set; }
+    internal CoopThreadPathSolver Clone()
+    {
+        var copy = new CoopThreadPathSolver();
+        copy.pins.AddRange(pins); copy.points.AddRange(points); copy.Revision = Revision;
+        copy.hasPreviousGeometry = hasPreviousGeometry; copy.previousStart = previousStart; copy.previousEnd = previousEnd;
+        foreach (var wall in previousWalls) copy.previousWalls.Add(new Wall(wall.Id, (Vector3[])wall.Corners.Clone()));
+        return copy;
+    }
+    internal void SetTransportPoints(IReadOnlyList<Vector3> value)
+    {
+        bool changed = points.Count != value.Count;
+        if (!changed) for (int i = 0; i < points.Count; i++)
+            if ((points[i] - value[i]).sqrMagnitude > 0.00000001f) { changed = true; break; }
+        points.Clear(); for (int i = 0; i < value.Count; i++) points.Add(value[i]);
+        if (changed) Revision++;
+    }
     internal void Reset() { hasPreviousGeometry = false; previousWalls.Clear(); intermediateWalls.Clear(); if (pins.Count > 0) Revision++; pins.Clear(); points.Clear(); }
     private static float Cross(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;
     private static float Distance(Vector3 a, Vector3 b) { a.y = b.y = 0f; return Vector3.Distance(a, b); }

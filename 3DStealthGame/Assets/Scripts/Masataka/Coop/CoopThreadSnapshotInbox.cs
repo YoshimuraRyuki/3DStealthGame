@@ -43,7 +43,7 @@ internal sealed class CoopThreadSnapshotInbox
         if (state.thread_protocol != 1) return "thread_protocol=" + state.thread_protocol;
         if (state.thread == null) return "thread が空";
         if (state.thread.points == null) return "thread.points が未設定";
-        if (state.thread.points.Length > 34) return "thread.points が上限超過: " + state.thread.points.Length;
+        if (state.thread.points.Length > 1024) return "thread.points が上限超過: " + state.thread.points.Length;
         if (state.thread.valid ? state.thread.points.Length < 2 : state.thread.points.Length != 0)
             return "thread.valid と頂点数が不一致: valid=" + state.thread.valid + " points=" + state.thread.points.Length;
         foreach (var p in state.thread.points) if (!Finite(p)) return "thread.points に不正な座標";
