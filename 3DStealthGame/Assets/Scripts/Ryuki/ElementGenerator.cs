@@ -35,20 +35,13 @@ public class ElementGenerator : MonoBehaviour
     //GameObject floorPrefab;
     GameObject[] floorPrefabs = new GameObject[4];                   // 雲床リスト
 
-    #region ステージ座標・雲床連携：設定と生成データ
+    #region 雲床連携
 
-    [Header("雲床の見た目（未指定なら元の床を表示）")]
+    [Header("雲床連携：未指定なら従来の床を表示")]
     [SerializeField] private CloudFloorV61Builder cloudFloorBuilder;
-    private readonly HashSet<Vector2Int> cloudFloorCells = new HashSet<Vector2Int>();
+    private readonly Dictionary<Vector2Int, int> cloudFloorTypes = new Dictionary<Vector2Int, int>();
     private readonly List<Renderer> cloudHiddenFloorRenderers = new List<Renderer>();
     private GameObject generatedFloorRoot;
-
-    // One CSV cell is one floor tile. The same spacing is used for every generated object.
-    public float FloorScale => Mathf.Max(1, floorScale);
-    public Vector3 GridToWorld(float x, float z, float height = 0f)
-    { return new Vector3(x * FloorScale, height, z * FloorScale); }
-    public Vector2Int WorldToGrid(Vector3 position)
-    { return new Vector2Int(Mathf.RoundToInt(position.x / FloorScale), Mathf.RoundToInt(position.z / FloorScale)); }
 
     #endregion
 
@@ -95,9 +88,9 @@ public class ElementGenerator : MonoBehaviour
     [SerializeField] private Material transparentBlueMaterial;  // 半透明な壁マテリアル
     [SerializeField] private Material transparentGreenMaterial; // 半透明な壁マテリアル
 
-    [Header("CSV 1マスの床Scale（X/Z）")]
-    [FormerlySerializedAs("floorBlockSize")]
-    [SerializeField, Min(1)] private int floorScale = 3;
+    [Header("床1枚が覆うCSVマス数（配置間隔は変えない）")]
+    [FormerlySerializedAs("floorScale")]
+    [SerializeField, Min(1)] private int floorBlockSize = 3;
 
     #endregion
 
@@ -374,8 +367,8 @@ public class ElementGenerator : MonoBehaviour
                 GameObject cube = Instantiate(wallObjects);
 
                 cube.transform.parent = parent.transform;
-                cube.transform.localScale = new Vector3(3f * FloorScale, 4f, FloorScale);
-                cube.transform.position = GridToWorld(x, y, 2f);
+                cube.transform.localScale = new Vector3(3f, 4f, 1);
+                cube.transform.position = new Vector3(x, 2f, y);
 
                 MeshRenderer renderer = cube.GetComponent<MeshRenderer>();
                 if (renderer != null)
@@ -420,10 +413,10 @@ public class ElementGenerator : MonoBehaviour
         GameObject cube2 = Instantiate(wallObjects);
 
         cube2.transform.parent = parent.transform;
-        cube2.transform.localScale = new Vector3(length * FloorScale, 4f, FloorScale);
+        cube2.transform.localScale = new Vector3(length, 4f, 1);
 
         float centerX = startX + (length / 2f) - 0.5f;
-        cube2.transform.position = GridToWorld(centerX, y, 2f);
+        cube2.transform.position = new Vector3(centerX, 2f, y);
 
         if (wallType == "12")
         {
@@ -471,67 +464,136 @@ public class ElementGenerator : MonoBehaviour
     void GenerateFloor()
     {
         if (floorPrefabs == null || floorPrefabs.Length == 0) return;
-        GameObject floorPrefab = null;
-        // One collision-floor prefab is enough; the cloud shader now supplies all colors.
-        foreach (var candidate in floorPrefabs)
-            if (candidate != null) { floorPrefab = candidate; break; }
-        if (floorPrefab == null)
-        { Debug.LogError("[CloudFloor] 床Prefabが読み込めません。Resourcesの床Prefabを確認してください。", this); return; }
 
-        cloudFloorCells.Clear();
+        // 雲床連携：この生成で使用する床番号を記録する準備。
+        cloudFloorTypes.Clear();
         cloudHiddenFloorRenderers.Clear();
-        generatedFloorRoot = new GameObject("Floors");
-        int width = map.GetLength(0), height = map.GetLength(1);
-        float size = FloorScale;
-        for (int z = 0; z < height; z++)
+        GameObject floorParent = new GameObject("Floors");
+        generatedFloorRoot = floorParent;
+        int width = map.GetLength(0);
+        int height = map.GetLength(1);
+        int size = Mathf.Max(1, floorBlockSize);
+
+        bool[,] placed = new bool[width, height];
+
+        // 指定した size × size の正方形単位で4パターンからランダム配置
+        for (int y = 0; y < height; y += size)
+        {
+            for (int x = 0; x < width; x += size)
+            {
+                if (CanPlaceSquareFloor(x, y, size, width, height))
+                {
+                    float offset = (size - 1) * 0.5f;
+                    Vector3 centerPos = new Vector3(x + offset, -0.5f, y + offset);
+
+                    // 座標ベースのシードでマルチプレイでも全プレイヤー同じパターンにする
+                    Random.InitState(x * 1000 + y);
+                    // 雲床連携：従来の乱数選択結果を、雲の色番号にも使う。
+                    int floorType = Random.Range(0, floorPrefabs.Length);
+                    GameObject selectedPrefab = floorPrefabs[floorType];
+                    Quaternion rot = Quaternion.Euler(0, Random.Range(0, 4) * 90f, 0);
+
+                    GameObject bigFloor = Instantiate(selectedPrefab, centerPos, rot, floorParent.transform);
+                    bigFloor.transform.localScale = new Vector3(size, 1f, size);
+
+                    for (int dy = 0; dy < size; dy++)
+                    {
+                        for (int dx = 0; dx < size; dx++)
+                        {
+                            placed[x + dx, y + dy] = true;
+                            RegisterCloudFloorCell(x + dx, y + dy, floorType); // 雲床連携
+                        }
+                    }
+                }
+            }
+        }
+
+        // 端数を1×1で埋める
+        for (int y = 0; y < height; y++)
         {
             for (int x = 0; x < width; x++)
             {
-                if (!IsFloorCell(x, z, width, height)) continue;
-                // CSV 1セルに床1枚。5×5セルを1ブロックへまとめる処理は行わない。
-                Vector3 position = GridToWorld(x, z, -0.5f);
-                GameObject floor = Instantiate(floorPrefab, position, Quaternion.identity, generatedFloorRoot.transform);
-                floor.transform.localScale = new Vector3(size, 1f, size);
-                cloudFloorCells.Add(new Vector2Int(x, z));
+                if (!placed[x, y] && IsFloorCell(x, y, width, height))
+                {
+                    Vector3 pos = new Vector3(x, -0.5f, y);
+
+                    Random.InitState(x * 1000 + y);
+                    // 雲床連携：従来の乱数選択結果を、雲の色番号にも使う。
+                    int floorType = Random.Range(0, floorPrefabs.Length);
+                    GameObject selectedPrefab = floorPrefabs[floorType];
+                    Quaternion rot = Quaternion.Euler(0, Random.Range(0, 4) * 90f, 0);
+
+                    GameObject smallFloor = Instantiate(selectedPrefab, pos, rot, floorParent.transform);
+                    smallFloor.transform.localScale = Vector3.one;
+                    RegisterCloudFloorCell(x, y, floorType); // 雲床連携
+                }
             }
         }
     }
 
-    #region 雲床連携：元の雲生成・色・NavMesh保護
+    #region 雲床連携：CSV座標のまま生成・NavMesh保護
+
+    private void RegisterCloudFloorCell(int x, int z, int floorType)
+    {
+        cloudFloorTypes[new Vector2Int(x, z)] = floorType;
+    }
 
     private void BuildCloudFloorVisuals()
     {
-        Debug.Log($"[CloudFloor] 生成確認開始：CSV床={cloudFloorCells.Count} 1マスのScale={FloorScale}", this);
+        Debug.Log($"[CloudFloor] 生成確認開始: object={name} 登録マス={cloudFloorTypes.Count}", this);
         if (cloudFloorBuilder == null) cloudFloorBuilder = GetComponent<CloudFloorV61Builder>();
         if (cloudFloorBuilder == null)
-        { Debug.LogWarning("[CloudFloor] Cloud Floor Builderが未設定のため、元の床を表示します。", this); return; }
+        {
+            Debug.LogWarning("[CloudFloor] 生成中止：Cloud Floor Builderが未設定です。GameSceneのStageMakeにBuilderがあるか確認してください。", this);
+            return;
+        }
+        // ElementGenerator.Awake runs before the Builder's normal lifecycle registration.
+        // Check the explicit settings, not isActiveAndEnabled, at this initialization stage.
         if (!cloudFloorBuilder.enabled || !cloudFloorBuilder.gameObject.activeInHierarchy)
-        { Debug.LogWarning("[CloudFloor] Builderまたはオブジェクトが無効です。", cloudFloorBuilder); return; }
-        if (generatedFloorRoot == null || cloudFloorCells.Count == 0) return;
+        {
+            Debug.LogWarning($"[CloudFloor] 生成中止：Builder設定 enabled={cloudFloorBuilder.enabled} active={cloudFloorBuilder.gameObject.activeInHierarchy}", cloudFloorBuilder);
+            return;
+        }
+        if (generatedFloorRoot == null || cloudFloorTypes.Count == 0)
+        {
+            Debug.LogWarning($"[CloudFloor] 生成中止：元の床={generatedFloorRoot != null} 登録マス={cloudFloorTypes.Count}", this);
+            return;
+        }
         if (Quaternion.Angle(cloudFloorBuilder.transform.rotation, Quaternion.identity) > .01f ||
             (cloudFloorBuilder.transform.lossyScale - Vector3.one).sqrMagnitude > .000001f)
-        { Debug.LogWarning("[CloudFloor] Builderのワールド回転を0、スケールを1にしてください。", this); return; }
-        Vector3 origin = cloudFloorBuilder.transform.InverseTransformPoint(Vector3.zero);
-        if (!cloudFloorBuilder.TryRebuild(cloudFloorCells, origin, FloorScale))
-        { Debug.LogWarning("[CloudFloor] 雲生成に失敗しました。直前のCloud V61警告を確認してください。", cloudFloorBuilder); return; }
-        Transform root = cloudFloorBuilder.GeneratedVisualRoot;
-        if (root != null)
         {
-            var modifier = root.GetComponent<NavMeshModifier>();
-            if (modifier == null) modifier = root.gameObject.AddComponent<NavMeshModifier>();
+            Debug.LogWarning("[CloudFloor] 雲Builderはワールド回転0・スケール1のオブジェクトへ配置してください。", this);
+            return;
+        }
+        // CSVの1マスは常に1単位。floorBlockSizeを配置座標や雲の間隔へ掛けない。
+        // 雲の形状サイズだけを指定し、実際のCSV床範囲からはみ出す部分はBuilderで切り取る。
+        Vector3 origin = cloudFloorBuilder.transform.InverseTransformPoint(Vector3.zero);
+        if (!cloudFloorBuilder.TryRebuildStageFootprint(cloudFloorTypes.Keys, origin, Mathf.Max(1, floorBlockSize)))
+        {
+            Debug.LogWarning("[CloudFloor] 生成失敗：直前のCloud V61警告を確認してください。", cloudFloorBuilder);
+            return;
+        }
+        Transform visualRoot = cloudFloorBuilder.GeneratedVisualRoot;
+        if (visualRoot != null)
+        {
+            var modifier = visualRoot.GetComponent<NavMeshModifier>();
+            if (modifier == null) modifier = visualRoot.gameObject.AddComponent<NavMeshModifier>();
             modifier.ignoreFromBuild = true;
         }
+        // Keep the original floor objects and Colliders. Replace only their visible meshes.
         foreach (var renderer in generatedFloorRoot.GetComponentsInChildren<MeshRenderer>())
         {
             if (!renderer.enabled) continue;
             cloudHiddenFloorRenderers.Add(renderer);
             renderer.enabled = false;
         }
-        Debug.Log($"[CloudFloor] 生成完了：雲{cloudFloorCells.Count}マス、X/Z Scale={FloorScale}、色は雲シェーダー", this);
+        Debug.Log($"[CloudFloor] 生成完了：登録マス={cloudFloorTypes.Count} 隠した元床={cloudHiddenFloorRenderers.Count}", this);
     }
 
     private void BakeNavMeshUsingOriginalFloors()
     {
+        // The generated clouds are cosmetic and have Ignore From Build.
+        // Rebakes must temporarily restore the original floor mesh renderers.
         foreach (var renderer in cloudHiddenFloorRenderers)
             if (renderer != null) renderer.enabled = true;
         try { navMeshSurface.BuildNavMesh(); }
@@ -543,6 +605,21 @@ public class ElementGenerator : MonoBehaviour
     }
 
     #endregion
+
+    bool CanPlaceSquareFloor(int startX, int startY, int size, int width, int height)
+    {
+        for (int dy = 0; dy < size; dy++)
+        {
+            for (int dx = 0; dx < size; dx++)
+            {
+                if (!IsFloorCell(startX + dx, startY + dy, width, height))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 
     bool IsFloorCell(int x, int y, int width, int height)
     {
@@ -576,7 +653,7 @@ public class ElementGenerator : MonoBehaviour
         {
             for (int y = 0; y < map.GetLength(1); y++)
             {
-                Vector3 pos = GridToWorld(x, y);
+                Vector3 pos = new Vector3(x, 0, y);
 
                 string cell = map[x, y];
 
@@ -666,9 +743,8 @@ public class ElementGenerator : MonoBehaviour
     {
         player = t;
         // ミニマップの初期中心も更新
-        Vector2Int cell = WorldToGrid(t.position);
-        currentPlayerX = cell.x;
-        currentPlayerY = cell.y;
+        currentPlayerX = Mathf.RoundToInt(t.position.x);
+        currentPlayerY = Mathf.RoundToInt(t.position.z);
         oldPlayerX = currentPlayerX;
         oldPlayerY = currentPlayerY;
     }
