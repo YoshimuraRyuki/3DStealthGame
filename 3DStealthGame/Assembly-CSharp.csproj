@@ -107,8 +107,8 @@
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadPathSolver.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\ItemManager.cs" />
     <Compile Include="Assets\Scripts\Ryuki\ExtraGravity.cs" />
-    <Compile Include="Assets\Scripts\Masataka\Managers\StaminaItemManager.cs" />
     <Compile Include="Assets\CloudFloor\CloudFloorV61Builder.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Managers\StaminaItemManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\NameTag.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\AutoAttackTarget.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\TutorialManager.cs" />
@@ -130,8 +130,8 @@
     <Compile Include="Assets\Scripts\Ryuki\WallCollision.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.CoreDeliveryFlow.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopCoreGuestPrediction.cs" />
-    <Compile Include="Assets\Scripts\Masataka\UI\StaminaGaugeUI.cs" />
     <Compile Include="Assets\Scripts\Ryuki\KeyboardGenerator.cs" />
+    <Compile Include="Assets\Scripts\Masataka\UI\StaminaGaugeUI.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Lobby.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadEncirclementDetector.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadLegacyVisualBridge.cs" />
@@ -143,8 +143,8 @@
     <Compile Include="Assets\Scripts\Masataka\UI\MissionManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.EnemySync.cs" />
     <Compile Include="Assets\Scripts\Ryuki\PowerItem.cs" />
-    <Compile Include="Assets\Scripts\Masataka\Managers\PlayMetrics.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopTransportSimulation.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Managers\PlayMetrics.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\EnergyProjectile.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\SoundManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoreDeliveryProgress.cs" />

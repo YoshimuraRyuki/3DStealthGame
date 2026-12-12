@@ -2132,7 +2132,7 @@ MonoBehaviour:
   roomMemberPanel: {fileID: 1019032279}
   ngrokUrl: https://rice-washer-suitcase.ngrok-free.dev
   serverMode: 5
-  localNetworkIp: 10.22.1.62
+  localNetworkIp: 192.168.0.15
   vpsIp: 160.251.231.139
   myId: 
   myPlayerNumber: 0
