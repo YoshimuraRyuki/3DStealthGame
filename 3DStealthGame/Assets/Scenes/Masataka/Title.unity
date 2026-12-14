@@ -11726,7 +11726,7 @@ MonoBehaviour:
   fallbackBgmVolume: 1
   seGimmickClear: {fileID: 8300000, guid: dffb0f73c43b73846878f1278435d6c9, type: 3}
   seGimmickClearVolume: 1
-  seClear: {fileID: 8300000, guid: a6c92bfa04ff4fb4bb03936442bcedae, type: 3}
+  seClear: {fileID: 8300000, guid: 8d90fbd45c9d5994b8e138a6f7de6f62, type: 3}
   seClearVolume: 0.519
   sePunch: {fileID: 8300000, guid: 92dbfbbf94032984cbc18f254c69405e, type: 3}
   sePunchVolume: 1
