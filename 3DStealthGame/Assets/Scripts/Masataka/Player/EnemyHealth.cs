@@ -205,6 +205,7 @@ public sealed class EnemyHealth : MonoBehaviour, IDamageable
     {
         if (defeatedEffectPlayed) return;
         defeatedEffectPlayed = true;
+        SoundManager.Instance?.PlayEnemyDefeat();
         if (defeatedEffectPrefab == null || root == null) return;
         // 敵の子にはしない。敵が無効になってもエフェクトの再生を継続する。
         GameObject effect = Instantiate(defeatedEffectPrefab,

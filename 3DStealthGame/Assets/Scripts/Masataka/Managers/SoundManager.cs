@@ -1,164 +1,174 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
-/// <summary>
-/// BGM��SE���܂Ƃ߂Ĉ����B
-/// �V�[�����܂����ł�1�����c���B
-/// </summary>
+/// <summary>シーン別BGMとSE。全体音量×個別音量で調整し、シーンをまたいで保持する。</summary>
 public class SoundManager : MonoBehaviour
 {
-	public static SoundManager Instance;
+    public static SoundManager Instance;
 
-	#region �C���X�y�N�^�[�ݒ�
+    #region インスペクター設定
+    [Header("全体音量（各音の個別音量に掛ける）")]
+    [Range(0f, 1f)] public float bgmVolume = 0.5f;
+    [Range(0f, 1f)] public float seVolume = 1.0f;
 
-	[Header("BGM")]
-	public AudioClip bgm;
+    [Header("タイトルBGM")]
+    public AudioClip titleBgm;
+    [Range(0f, 1f)] public float titleBgmVolume = 1f;
+    [Header("ゲームBGM")]
+    public AudioClip gameBgm;
+    [Range(0f, 1f)] public float gameBgmVolume = 1f;
+    [Header("リザルトBGM")]
+    public AudioClip resultBgm;
+    [Range(0f, 1f)] public float resultBgmVolume = 1f;
+    [Header("未設定時に使うBGM（既存設定）")]
+    public AudioClip bgm;
+    [Range(0f, 1f)] public float fallbackBgmVolume = 1f;
 
-	[Header("SE")]
-	public AudioClip seGimmickClear;
-	public AudioClip seClear;
-	public AudioClip sePunch;
-	public AudioClip seRespawn;
-	public AudioClip seButton;
-	public AudioClip sePickup;
-	public AudioClip seWalk;
-	public AudioClip seDetected;
-	public AudioClip seNotification;
-	public AudioClip seLostSight;
+    [Header("SE：ギミック達成")]
+    public AudioClip seGimmickClear;
+    [Range(0f, 1f)] public float seGimmickClearVolume = 1f;
+    [Header("SE：クリア")]
+    public AudioClip seClear;
+    [Range(0f, 1f)] public float seClearVolume = 1f;
+    [Header("SE：攻撃")]
+    public AudioClip sePunch;
+    [Range(0f, 1f)] public float sePunchVolume = 1f;
+    [Header("SE：復帰")]
+    public AudioClip seRespawn;
+    [Range(0f, 1f)] public float seRespawnVolume = 1f;
+    [Header("SE：ボタン")]
+    public AudioClip seButton;
+    [Range(0f, 1f)] public float seButtonVolume = 1f;
+    [Header("SE：取得")]
+    public AudioClip sePickup;
+    [Range(0f, 1f)] public float sePickupVolume = 1f;
+    [Header("SE：移動ループ")]
+    public AudioClip seWalk;
+    [Range(0f, 1f)] public float seWalkVolume = 0.6f;
+    [Header("SE：発見された")]
+    public AudioClip seDetected;
+    [Range(0f, 1f)] public float seDetectedVolume = 1f;
+    [Header("SE：通知")]
+    public AudioClip seNotification;
+    [Range(0f, 1f)] public float seNotificationVolume = 1f;
+    [Header("SE：見失った")]
+    public AudioClip seLostSight;
+    [Range(0f, 1f)] public float seLostSightVolume = 1f;
+    [Header("SE：敵撃破")]
+    [Tooltip("糸による包囲撃破・通常攻撃による撃破で再生。ゲストは撃破同期で再生。")]
+    public AudioClip seEnemyDefeat;
+    [Range(0f, 1f)] public float seEnemyDefeatVolume = 1f;
+    #endregion
 
-	[Header("����")]
-	[Range(0f, 1f)] public float bgmVolume = 0.5f;
-	[Range(0f, 1f)] public float seVolume = 1.0f;
+    #region 内部状態
+    private AudioSource _bgmSource;
+    private AudioSource _seSource;
+    private AudioSource _walkSource;
+    private enum BgmTrack { Fallback, Title, Game, Result }
+    private BgmTrack _currentTrack;
+    #endregion
 
-	#endregion
+    #region Unityイベント
+    private void Awake()
+    {
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+        InitializeAudioSources();
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+    private void Start() { PlayBGM(); }
+    private void Update() { ApplyVolumes(); }
+    private void OnDestroy()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        if (Instance == this) Instance = null;
+    }
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (mode != LoadSceneMode.Single) return;
+        StopWalk(); PlayBGM();
+    }
+    #endregion
 
-	#region �������
+    #region 初期化・音量反映
+    private void InitializeAudioSources()
+    {
+        if (_bgmSource != null) return;
+        _bgmSource = gameObject.AddComponent<AudioSource>();
+        _bgmSource.playOnAwake = false; _bgmSource.loop = true;
+        _seSource = gameObject.AddComponent<AudioSource>();
+        _seSource.playOnAwake = false;
+        _walkSource = gameObject.AddComponent<AudioSource>();
+        _walkSource.playOnAwake = false; _walkSource.loop = true; _walkSource.clip = seWalk;
+        ApplyVolumes();
+    }
+    private void ApplyVolumes()
+    {
+        if (_bgmSource != null) _bgmSource.volume = Mathf.Clamp01(bgmVolume) * GetBgmGain();
+        // SE全体の倍率はAudioSourceで一度だけ掛ける。
+        if (_seSource != null) _seSource.volume = Mathf.Clamp01(seVolume);
+        if (_walkSource != null) _walkSource.volume = Mathf.Clamp01(seVolume) * Mathf.Clamp01(seWalkVolume);
+    }
+    private float GetBgmGain()
+    {
+        switch (_currentTrack)
+        {
+            case BgmTrack.Title: return Mathf.Clamp01(titleBgmVolume);
+            case BgmTrack.Game: return Mathf.Clamp01(gameBgmVolume);
+            case BgmTrack.Result: return Mathf.Clamp01(resultBgmVolume);
+            default: return Mathf.Clamp01(fallbackBgmVolume);
+        }
+    }
+    #endregion
 
-	private AudioSource _bgmSource;
-	private AudioSource _seSource;
-	private AudioSource _walkSource;
+    #region BGM
+    public void PlayBGM()
+    {
+        if (_bgmSource == null) return;
+        AudioClip clip = GetSceneBGM(SceneManager.GetActiveScene().name);
+        ApplyVolumes();
+        if (clip == null) { StopBGM(); _bgmSource.clip = null; return; }
+        if (_bgmSource.clip == clip && _bgmSource.isPlaying) return;
+        _bgmSource.Stop(); _bgmSource.clip = clip; _bgmSource.loop = true; _bgmSource.Play();
+    }
+    private AudioClip GetSceneBGM(string sceneName)
+    {
+        if (sceneName == "Title" && titleBgm != null) { _currentTrack = BgmTrack.Title; return titleBgm; }
+        if (sceneName == "GameScene" && gameBgm != null) { _currentTrack = BgmTrack.Game; return gameBgm; }
+        if (sceneName == "Result" && resultBgm != null) { _currentTrack = BgmTrack.Result; return resultBgm; }
+        _currentTrack = BgmTrack.Fallback; return bgm;
+    }
+    public void StopBGM() { if (_bgmSource != null) _bgmSource.Stop(); }
+    #endregion
 
-	#endregion
+    #region SE
+    public void PlayGimmickClear() => PlaySE(seGimmickClear, seGimmickClearVolume);
+    public void PlayClear() => PlaySE(seClear, seClearVolume);
+    public void PlayPunch() => PlaySE(sePunch, sePunchVolume);
+    public void PlayRespawn() => PlaySE(seRespawn, seRespawnVolume);
+    public void PlayButton() => PlaySE(seButton, seButtonVolume);
+    public void PlayPickup() => PlaySE(sePickup, sePickupVolume);
+    public void PlayDetected() => PlaySE(seDetected, seDetectedVolume);
+    public void PlayNotification() => PlaySE(seNotification, seNotificationVolume);
+    public void PlayLostSight() => PlaySE(seLostSight, seLostSightVolume);
+    public void PlayEnemyDefeat() => PlaySE(seEnemyDefeat, seEnemyDefeatVolume);
+    private void PlaySE(AudioClip clip, float individualVolume)
+    {
+        if (clip == null || _seSource == null) return;
+        ApplyVolumes();
+        _seSource.PlayOneShot(clip, Mathf.Clamp01(individualVolume));
+    }
+    #endregion
 
-	#region Unity�C�x���g
-
-	private void Awake()
-	{
-		if (Instance != null && Instance != this)
-		{
-			Destroy(gameObject);
-			return;
-		}
-
-		Instance = this;
-		DontDestroyOnLoad(gameObject);
-
-		InitializeAudioSources();
-	}
-
-	private void OnDestroy()
-	{
-		if (Instance == this)
-		{
-			Instance = null;
-		}
-	}
-
-	#endregion
-
-	#region ������
-
-	private void InitializeAudioSources()
-	{
-		if (_bgmSource != null) return;
-
-		_bgmSource = gameObject.AddComponent<AudioSource>();
-		_bgmSource.loop = true;
-		_bgmSource.volume = bgmVolume;
-
-		_seSource = gameObject.AddComponent<AudioSource>();
-		_seSource.volume = seVolume;
-
-		_walkSource = gameObject.AddComponent<AudioSource>();
-		_walkSource.loop = true;
-		_walkSource.volume = seVolume * 0.6f;
-		_walkSource.clip = seWalk;
-	}
-
-	#endregion
-
-	#region BGM
-
-	public void PlayBGM()
-	{
-		if (bgm == null || _bgmSource == null) return;
-
-		if (_bgmSource.clip == bgm && _bgmSource.isPlaying)
-		{
-			return;
-		}
-
-		_bgmSource.clip = bgm;
-		_bgmSource.loop = true;
-		_bgmSource.volume = bgmVolume;
-		_bgmSource.Play();
-	}
-
-	public void StopBGM()
-	{
-		if (_bgmSource == null) return;
-
-		_bgmSource.Stop();
-	}
-
-	#endregion
-
-	#region SE
-
-	public void PlayGimmickClear() => PlaySE(seGimmickClear);
-	public void PlayClear() => PlaySE(seClear);
-	public void PlayPunch() => PlaySE(sePunch);
-	public void PlayRespawn() => PlaySE(seRespawn);
-	public void PlayButton() => PlaySE(seButton);
-	public void PlayPickup() => PlaySE(sePickup);
-	public void PlayDetected() => PlaySE(seDetected);
-	public void PlayNotification() => PlaySE(seNotification);
-	public void PlayLostSight() => PlaySE(seLostSight);
-
-	#endregion
-
-	#region ���s��
-
-	public void StartWalk()
-	{
-		if (seWalk == null || _walkSource == null) return;
-		if (_walkSource.isPlaying) return;
-
-		_walkSource.clip = seWalk;
-		_walkSource.loop = true;
-		_walkSource.volume = seVolume * 0.6f;
-		_walkSource.Play();
-	}
-
-	public void StopWalk()
-	{
-		if (_walkSource == null) return;
-
-		if (_walkSource.isPlaying)
-		{
-			_walkSource.Stop();
-		}
-	}
-
-	#endregion
-
-	#region ��������
-
-	private void PlaySE(AudioClip clip)
-	{
-		if (clip == null || _seSource == null) return;
-
-		_seSource.PlayOneShot(clip, seVolume);
-	}
-
-	#endregion
+    #region 移動音
+    public void StartWalk()
+    {
+        if (seWalk == null || _walkSource == null || _walkSource.isPlaying) return;
+        _walkSource.clip = seWalk; _walkSource.loop = true;
+        ApplyVolumes(); _walkSource.Play();
+    }
+    public void StopWalk()
+    { if (_walkSource != null && _walkSource.isPlaying) _walkSource.Stop(); }
+    #endregion
 }

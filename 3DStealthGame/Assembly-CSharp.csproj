@@ -67,12 +67,14 @@
     <Compile Include="Assets\Scripts\Ryuki\RespawnPoint.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.PlayerAppearance.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadCoreRouting.cs" />
+    <Compile Include="Assets\Scripts\Masataka\UI\CoreCarryMenu\CoreCarryMenuGraphic.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerData.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Connection.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\RankingManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopReturnZone.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.PlayerLifecycle.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopMessages.cs" />
+    <Compile Include="Assets\Scripts\Masataka\UI\CoreCarryMenu\CoreCarryMenuSettings.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadWrapTarget.cs" />
     <Compile Include="Assets\Scripts\Ryuki\CsvMapLoader.cs" />
     <Compile Include="Assets\Scripts\Masataka\Core\CoreCarryController.cs" />
@@ -89,9 +91,11 @@
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.GameFlow.cs" />
     <Compile Include="Assets\Scripts\Ryuki\LaserManager.cs" />
     <Compile Include="Assets\Scripts\Ryuki\SwitchManager.cs" />
+    <Compile Include="Assets\Scripts\Masataka\UI\CoreCarryMenu\CoreCarryMenuUI.cs" />
     <Compile Include="Assets\Scripts\Ryuki\MiniMap.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.WorldEvents.cs" />
     <Compile Include="Assets\Scripts\Ryuki\LavaScroll.cs" />
+    <Compile Include="Assets\Scripts\Masataka\UI\CoreCarryMenu\CoreCarryMenuFocus.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\EnemyLockOnIndicator.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopCoreCheckpointTrigger.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopTransportSolver.cs" />
@@ -162,6 +166,7 @@
     <Compile Include="Assets\Scripts\Masataka\UI\RoomSelectManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopCoreMotionBuffer.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Menu.cs" />
     <Compile Include="Assets\BTM_Assets\BTM_Items_Gems\Scripts\SimpleGemsAnim.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopLavaResetZone.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerFireAnimation.cs" />
@@ -205,6 +210,7 @@
     <None Include="Assets\Shaders\ShaderPack.txt" />
     <None Include="Assets\CloudFloor\CloudFloorV61_URP.shader" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_SDF Overlay.shader" />
+    <None Include="Assets\Resources\CoreCarryMenu\Fonts\OfficialSource.txt" />
     <None Include="Assets\TextMesh Pro\Shaders\TMP_Bitmap-Mobile.shader" />
     <None Include="Assets\JMO Assets\Cartoon FX Remaster\CFXR Assets\Shaders\CFXR_URP.cginc" />
     <None Include="Assets\TextMesh Pro\Fonts\LiberationSans - OFL.txt" />

@@ -201,6 +201,125 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
     private static void DestroySafe(UnityEngine.Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
     #endregion
 
+    #region 読み込み最適化：形状計算を変えず探索範囲と重複計算を減らす
+
+    // 生存期間はこの生成1回だけ。シーン変更や床変更の結果を持ち越さない。
+    private sealed class CloudShellLookup
+    {
+        private readonly Dictionary<Vector2Int, Tile> tiles;
+        private readonly Dictionary<Vector2Int, CloudVertex[]> vertices;
+        private readonly Dictionary<Vector2Int, CloudShellIndex> indices = new Dictionary<Vector2Int, CloudShellIndex>();
+        internal CloudShellLookup(Dictionary<Vector2Int, Tile> t, Dictionary<Vector2Int, CloudVertex[]> v)
+        { tiles = t; vertices = v; }
+        internal CloudShellIndex Get(Vector2Int cell)
+        {
+            CloudShellIndex index;
+            if (!indices.TryGetValue(cell, out index))
+            { index = new CloudShellIndex(vertices[cell], tiles[cell].f); indices.Add(cell, index); }
+            return index;
+        }
+    }
+
+    private struct CloudHeightSample
+    {
+        internal float Low, High;
+        internal bool Valid;
+    }
+
+    // XZを16×16に区切り、三角形のAABBが触れる区画へ元の三角形番号を登録する。
+    // 候補は常に元メッシュの番号順。最終的な交差計算そのものは従来と同じ。
+    private sealed class CloudShellIndex
+    {
+        private const int Width = 16;
+        private const float Padding = .00001f;
+        private readonly CloudVertex[] vertices;
+        private readonly int[] faces;
+        private readonly List<int>[] bins = new List<int>[Width * Width];
+        private static readonly List<int> Empty = new List<int>(0);
+        private readonly Dictionary<Vector2, CloudHeightSample> heightCache = new Dictionary<Vector2, CloudHeightSample>();
+        private readonly float minX, minZ, scaleX, scaleZ;
+
+        internal CloudShellIndex(CloudVertex[] source, int[] triangles)
+        {
+            vertices = source; faces = triangles;
+            float loX = float.PositiveInfinity, loZ = float.PositiveInfinity;
+            float hiX = float.NegativeInfinity, hiZ = float.NegativeInfinity;
+            foreach (var vertex in source)
+            {
+                loX = Mathf.Min(loX, vertex.Position.x); hiX = Mathf.Max(hiX, vertex.Position.x);
+                loZ = Mathf.Min(loZ, vertex.Position.z); hiZ = Mathf.Max(hiZ, vertex.Position.z);
+            }
+            minX = loX; minZ = loZ;
+            scaleX = Width / Mathf.Max(.0001f, hiX - loX);
+            scaleZ = Width / Mathf.Max(.0001f, hiZ - loZ);
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                Vector3 a = source[triangles[i]].Position, b = source[triangles[i + 1]].Position, c = source[triangles[i + 2]].Position;
+                int x0 = BinX(Mathf.Min(a.x, Mathf.Min(b.x, c.x)) - Padding);
+                int x1 = BinX(Mathf.Max(a.x, Mathf.Max(b.x, c.x)) + Padding);
+                int z0 = BinZ(Mathf.Min(a.z, Mathf.Min(b.z, c.z)) - Padding);
+                int z1 = BinZ(Mathf.Max(a.z, Mathf.Max(b.z, c.z)) + Padding);
+                for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++)
+                {
+                    int cell = z * Width + x;
+                    if (bins[cell] == null) bins[cell] = new List<int>();
+                    bins[cell].Add(i);
+                }
+            }
+        }
+        private int BinX(float value) { return Mathf.Clamp(Mathf.FloorToInt((value - minX) * scaleX), 0, Width - 1); }
+        private int BinZ(float value) { return Mathf.Clamp(Mathf.FloorToInt((value - minZ) * scaleZ), 0, Width - 1); }
+
+        internal bool Heights(Vector3 point, out float low, out float high)
+        {
+            // DictionaryのVector2.Equalsは座標の完全一致。座標を丸めて形状を変えない。
+            var key = new Vector2(point.x, point.z); CloudHeightSample sample;
+            if (!heightCache.TryGetValue(key, out sample))
+            {
+                List<int> candidates = bins[BinZ(point.z) * Width + BinX(point.x)] ?? Empty;
+                sample.Valid = CloudShellHeights(vertices, faces, point, out sample.Low, out sample.High, candidates);
+                heightCache.Add(key, sample);
+            }
+            low = sample.Low; high = sample.High; return sample.Valid;
+        }
+
+        internal List<int> SegmentCandidates(Vector3 a, Vector3 b)
+        {
+            int x0 = BinX(Mathf.Min(a.x, b.x) - Padding), x1 = BinX(Mathf.Max(a.x, b.x) + Padding);
+            int z0 = BinZ(Mathf.Min(a.z, b.z) - Padding), z1 = BinZ(Mathf.Max(a.z, b.z) + Padding);
+            var unique = new HashSet<int>();
+            for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++)
+            {
+                var list = bins[z * Width + x]; if (list == null) continue;
+                foreach (int triangle in list) unique.Add(triangle);
+            }
+            var result = new List<int>(unique); result.Sort(); return result;
+        }
+    }
+
+    private struct CloudCutSample { internal float Distance; internal Vector3 Outward; }
+    private sealed class CloudCutLookup
+    {
+        private readonly HashSet<Vector2Int> fine, coarse;
+        private readonly int size;
+        private readonly float radius;
+        private readonly Dictionary<Vector2, CloudCutSample> cache = new Dictionary<Vector2, CloudCutSample>();
+        internal CloudCutLookup(HashSet<Vector2Int> f, HashSet<Vector2Int> c, int s, float r)
+        { fine = f; coarse = c; size = s; radius = r; }
+        internal float Distance(Vector3 point, out Vector3 outward)
+        {
+            var key = new Vector2(point.x, point.z); CloudCutSample sample;
+            if (!cache.TryGetValue(key, out sample))
+            {
+                sample.Distance = CutEdgeDistance(point, fine, coarse, size, radius, out sample.Outward);
+                cache.Add(key, sample);
+            }
+            outward = sample.Outward; return sample.Distance;
+        }
+    }
+
+    #endregion
+
     #region 雲の見た目だけを拡大：CSVの床範囲は維持
 
     private struct CloudVertex
@@ -236,6 +355,7 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
     // A scale-5 cloud spans original cells 0..4; holes are clipped from this visual mesh.
     public bool TryRebuildStageFootprint(IEnumerable<Vector2Int> floorCells, Vector3 origin, int shapeScale)
     {
+        var loadTimer = System.Diagnostics.Stopwatch.StartNew();
         int size = Mathf.Max(1, shapeScale);
         if (size == 1) return TryRebuild(floorCells, origin, 1f);
         if (floorCells == null || !meshData || !cloudMaterial)
@@ -308,9 +428,14 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
                 }
             }
         }
-        AddClippedCloudSides(fine, coarse, tiles, sourceVertices, chunks, size, chunkWidth);
-        RoundCutEdges(fine, coarse, tiles, sourceVertices, chunks, size, Mathf.Clamp(cutEdgeRadius, 0f, .4f));
+        long geometryMs = loadTimer.ElapsedMilliseconds;
+        var shellLookup = new CloudShellLookup(tiles, sourceVertices);
+        AddClippedCloudSides(fine, coarse, tiles, sourceVertices, chunks, size, chunkWidth, shellLookup);
+        long sidesMs = loadTimer.ElapsedMilliseconds;
+        RoundCutEdges(fine, coarse, tiles, sourceVertices, chunks, size, Mathf.Clamp(cutEdgeRadius, 0f, .4f), shellLookup);
+        long roundingMs = loadTimer.ElapsedMilliseconds;
         SmoothCutMeshNormals(chunks);
+        long normalsMs = loadTimer.ElapsedMilliseconds;
         int count = 0; foreach (var pair in chunks) count += pair.Value.Triangles.Count;
         if (count == 0) { Debug.LogWarning("Cloud V61: 床範囲内に雲メッシュを作れませんでした。", this); return false; }
         ClearVisuals();
@@ -331,6 +456,7 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
             block.SetFloat("_UseCellColors", 0f); block.SetFloat("_UseSolidColor", 0f); renderer.SetPropertyBlock(block);
         }
         Debug.Log($"Cloud V61: CSV床={fine.Count} 雲形状={coarse.Count} ShapeScale={size}（CSV座標・穴の範囲は維持）", this);
+        Debug.Log($"[CloudFloorLoad] 合計={loadTimer.ElapsedMilliseconds}ms / 基本形状={geometryMs}ms / 側面={sidesMs - geometryMs}ms / 角丸={roundingMs - sidesMs}ms / 法線={normalsMs - roundingMs}ms / Mesh反映={loadTimer.ElapsedMilliseconds - normalsMs}ms / 三角形={count / 3}", this);
         return true;
     }
 
@@ -338,7 +464,7 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
     // then bridge its upper/lower surfaces along exposed CSV edges only.
     private static void AddClippedCloudSides(HashSet<Vector2Int> fine, HashSet<Vector2Int> coarse,
         Dictionary<Vector2Int, Tile> tiles, Dictionary<Vector2Int, CloudVertex[]> source,
-        Dictionary<Vector2Int, CloudChunk> chunks, int size, int chunkWidth)
+        Dictionary<Vector2Int, CloudChunk> chunks, int size, int chunkWidth, CloudShellLookup shellLookup)
     {
         var samples = new List<float>();
         foreach (var cell in fine)
@@ -359,13 +485,14 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
                 Vector3 tangent = new Vector3(-normal.z, 0f, normal.x);
                 Vector3 middle = new Vector3(cell.x, 0f, cell.y) + normal * .5f;
                 Vector3 a = middle - tangent * .5f, b = middle + tangent * .5f;
-                CollectCutSamples(source[big], tiles[big].f, a, b, samples);
+                var index = shellLookup.Get(big);
+                CollectCutSamples(source[big], tiles[big].f, a, b, samples, index);
                 float lowA, highA;
-                bool validA = CloudShellHeights(source[big], tiles[big].f, a, out lowA, out highA);
+                bool validA = index.Heights(a, out lowA, out highA);
                 for (int i = 1; i < samples.Count; i++)
                 {
                     Vector3 end = Vector3.Lerp(a, b, samples[i]); float lowB, highB;
-                    bool validB = CloudShellHeights(source[big], tiles[big].f, end, out lowB, out highB);
+                    bool validB = index.Heights(end, out lowB, out highB);
                     if (validA && validB)
                     {
                         Vector3 start = Vector3.Lerp(a, b, samples[i - 1]);
@@ -383,13 +510,13 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
 
     // Every intersection of the original triangle edges with this cut plane is
     // a breakpoint. Uniform sampling misses these and leaves triangular gaps.
-    private static void CollectCutSamples(CloudVertex[] vertices, int[] faces, Vector3 a, Vector3 b, List<float> samples)
+    private static void CollectCutSamples(CloudVertex[] vertices, int[] faces, Vector3 a, Vector3 b, List<float> samples, CloudShellIndex index)
     {
         samples.Clear(); samples.Add(0f); samples.Add(1f);
         bool fixedX = Mathf.Abs(a.x - b.x) < .00001f;
         float plane = fixedX ? a.x : a.z;
         Vector3 tangent = b - a;
-        for (int i = 0; i < faces.Length; i += 3)
+        foreach (int i in index.SegmentCandidates(a, b))
         {
             for (int j = 0; j < 3; j++)
             {
@@ -422,12 +549,13 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
     // not affect the result. No collider or CSV/world coordinate is changed.
     private static void RoundCutEdges(HashSet<Vector2Int> fine, HashSet<Vector2Int> coarse,
         Dictionary<Vector2Int, Tile> tiles, Dictionary<Vector2Int, CloudVertex[]> source,
-        Dictionary<Vector2Int, CloudChunk> chunks, int size, float radius)
+        Dictionary<Vector2Int, CloudChunk> chunks, int size, float radius, CloudShellLookup shellLookup)
     {
         if (radius <= .00001f) return;
         // Add samples near a cut before bending it. Otherwise a large triangle
         // would turn the circular profile into one flat chamfer.
-        RefineCutChunks(chunks, fine, coarse, size, radius);
+        var cutLookup = new CloudCutLookup(fine, coarse, size, radius);
+        RefineCutChunks(chunks, cutLookup, radius);
         var heights = new Dictionary<Vector3Int, Vector2>();
         foreach (var pair in chunks)
         {
@@ -435,7 +563,7 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
             for (int i = 0; i < chunk.Positions.Count; i++)
             {
                 Vector3 p = chunk.Positions[i], outward;
-                float distance = CutEdgeDistance(p, fine, coarse, size, radius, out outward);
+                float distance = cutLookup.Distance(p, out outward);
                 if (distance >= radius) continue;
                 // A boundary belongs to the occupied cell on its inward side.
                 Vector3 inside = p - outward * .0001f;
@@ -448,7 +576,7 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
                 if (!heights.TryGetValue(key, out bounds))
                 {
                     float low, high;
-                    if (!CloudShellHeights(shell, tiles[big].f, p, out low, out high)) continue;
+                    if (!shellLookup.Get(big).Heights(p, out low, out high)) continue;
                     bounds = new Vector2(low, high); heights.Add(key, bounds);
                 }
                 float thickness = bounds.y - bounds.x;
@@ -532,7 +660,7 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
     }
 
     private static void RefineCutChunks(Dictionary<Vector2Int, CloudChunk> chunks,
-        HashSet<Vector2Int> fine, HashSet<Vector2Int> coarse, int size, float radius)
+        CloudCutLookup cutLookup, float radius)
     {
         // Share each edge decision across ALL chunks before modifying any chunk.
         // Both triangles touching an edge therefore receive the same midpoint.
@@ -546,9 +674,9 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
                 {
                     Vector3 a = mesh.Positions[mesh.Triangles[i]], b = mesh.Positions[mesh.Triangles[i + 1]],
                         c = mesh.Positions[mesh.Triangles[i + 2]], ignored;
-                    bool near = CutEdgeDistance(a, fine, coarse, size, radius, out ignored) < radius ||
-                        CutEdgeDistance(b, fine, coarse, size, radius, out ignored) < radius ||
-                        CutEdgeDistance(c, fine, coarse, size, radius, out ignored) < radius;
+                    bool near = cutLookup.Distance(a, out ignored) < radius ||
+                        cutLookup.Distance(b, out ignored) < radius ||
+                        cutLookup.Distance(c, out ignored) < radius;
                     if (!near) continue;
                     float minLength = radius * radius * .25f;
                     if (XZLengthSquared(a - b) > minLength) split.Add(new CloudEdge(a, b));
@@ -620,10 +748,10 @@ public sealed class CloudFloorV61Builder : MonoBehaviour
 
     #endregion
 
-    private static bool CloudShellHeights(CloudVertex[] vertices, int[] faces, Vector3 point, out float low, out float high)
+    private static bool CloudShellHeights(CloudVertex[] vertices, int[] faces, Vector3 point, out float low, out float high, List<int> candidates)
     {
         low = float.PositiveInfinity; high = float.NegativeInfinity;
-        for (int i = 0; i < faces.Length; i += 3)
+        foreach (int i in candidates)
         {
             Vector3 a = vertices[faces[i]].Position, b = vertices[faces[i + 1]].Position, c = vertices[faces[i + 2]].Position;
             if (point.x < Mathf.Min(a.x, Mathf.Min(b.x, c.x)) - .00001f || point.x > Mathf.Max(a.x, Mathf.Max(b.x, c.x)) + .00001f ||

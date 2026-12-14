@@ -1904,6 +1904,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &606870913
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 606870914}
+  m_Layer: 0
+  m_Name: __CloudV61Visuals
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &606870914
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 606870913}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1484845754}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &623111377
 GameObject:
   m_ObjectHideFlags: 0
@@ -6397,7 +6428,7 @@ MonoBehaviour:
   transparentRedMaterial: {fileID: 2100000, guid: 8e74d870ba7780b43a94b73d4e9b69c5, type: 2}
   transparentBlueMaterial: {fileID: 2100000, guid: 9ef35e2ec4a707046ae2031092c492d6, type: 2}
   transparentGreenMaterial: {fileID: 2100000, guid: 0ebb9856df730cb46b54f37bdd65b16d, type: 2}
-  floorBlockSize: 3
+  floorBlockSize: 7
   miniMapMaskRect: {fileID: 1070339475}
   map2DRect: {fileID: 1655844094}
   enemyViewPrefab: {fileID: 5600239884965558956, guid: cb5b4d906db438946befd9dabf1bee9d, type: 3}
@@ -6425,7 +6456,8 @@ Transform:
   m_LocalPosition: {x: 76.885765, y: -27.145191, z: -28.965673}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 606870914}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1484845755

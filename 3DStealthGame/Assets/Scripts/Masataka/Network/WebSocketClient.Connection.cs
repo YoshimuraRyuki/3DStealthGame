@@ -9,7 +9,11 @@ public partial class WebSocketClient
 {
 	#region 接続管理
 
-	private void OnWebSocketOpened() { Debug.Log("接続成功"); }
+	private void OnWebSocketOpened()
+	{
+		Debug.Log("接続成功");
+		SetMenuConnectionState(MenuConnectionState.Connected, "入室を確認しています…");
+	}
 	private bool IsSocketOpen => websocket != null && websocket.State == WebSocketState.Open;
 
 	private async Task SendTextIfConnectedAsync(string json)
@@ -113,17 +117,37 @@ public partial class WebSocketClient
 
 	public async void ConnectToRoom(string roomId)
 	{
+		int version = ++menuConnectVersion;
 		currentRoomId = roomId;
 		await CloseSocketAsync();
 
-		if (this == null) return;
+		if (this == null || version != menuConnectVersion) return;
+		myId = null;
+		SetMenuConnectionState(MenuConnectionState.Connecting, "接続しています…");
 
 		var ws = new WebSocket(GetServerUrl(roomId));
 		ws.OnOpen += OnWebSocketOpened;
 		ws.OnMessage += OnMessageReceived;
-		//ws.OnError += (e) => Debug.Log($"接続エラー: {e}");
+		ws.OnError += error =>
+		{
+			if (websocket != ws || version != menuConnectVersion) return;
+			Debug.LogWarning("[Menu] 接続エラー: " + error);
+			SetMenuConnectionState(MenuConnectionState.Failed, "接続できませんでした。接続先とサーバーを確認してください。");
+		};
+		ws.OnClose += code =>
+		{
+			if (websocket != ws || version != menuConnectVersion) return;
+			myId = null;
+			SetMenuConnectionState(MenuConnectionState.Failed, "接続が切れました。再接続してください。");
+		};
 		websocket = ws;
-		await ws.Connect();
+		try { await ws.Connect(); }
+		catch (System.Exception e)
+		{
+			if (this == null || websocket != ws || version != menuConnectVersion) return;
+			Debug.LogWarning("[Menu] 接続失敗: " + e.Message);
+			SetMenuConnectionState(MenuConnectionState.Failed, "接続できませんでした。もう一度お試しください。");
+		}
 	}
 
 
@@ -136,7 +160,9 @@ public partial class WebSocketClient
 
 	public async void OnQuitButtonClicked()
 	{
+		++menuConnectVersion;
 		await CloseSocketAsync();
+		SetMenuConnectionState(MenuConnectionState.Disconnected, "");
 
 
 		if (myPlayer != null) { Destroy(myPlayer); myPlayer = null; }
@@ -149,7 +175,9 @@ public partial class WebSocketClient
 
 	public async Task DisconnectAndReset()
 	{
+		++menuConnectVersion;
 		await CloseSocketAsync();
+		SetMenuConnectionState(MenuConnectionState.Disconnected, "");
 
 
 		if (myPlayer != null) { Destroy(myPlayer); myPlayer = null; }
