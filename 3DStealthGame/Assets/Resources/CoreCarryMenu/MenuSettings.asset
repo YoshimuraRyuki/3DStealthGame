@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2d862e6921f55de91bcf7d65dd2f4d4, type: 3}
+  m_Name: MenuSettings
+  m_EditorClassIdentifier: 
+  enablePresentation: 1
+  fixedRoomId: 
+  allowDebugRoomSelection: 1
+  maxNameLength: 8
+  fallbackJapaneseFont: {fileID: 12800000, guid: e162e8ec9cc3bd643a862afddb0d7ef0, type: 3}
+  latinFont: {fileID: 12800000, guid: 31227f01e2c79414ab2a943eb7bcd744, type: 3}
+  uiActions: {fileID: -944628639613478452, guid: e11f127d788a2cd419c02a64f11804f6, type: 3}
+  background: {fileID: 2800000, guid: 2e56bc18b387500586a51c031b57fa00, type: 3}
+  blueGuardian: {fileID: 2800000, guid: f04a52f3f33a54348e688f78c59de3dd, type: 3}
+  pinkGuardian: {fileID: 2800000, guid: f52f9c82ec575d989c4b7711aa2c32d3, type: 3}

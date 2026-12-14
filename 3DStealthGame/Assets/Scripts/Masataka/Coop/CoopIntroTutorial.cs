@@ -13,8 +13,11 @@ public sealed class CoopIntroTutorial : MonoBehaviour
     [Header("デバッグ：1人での確認時のみON")]
     [SerializeField] private bool allowSoloDebug;
     [Header("見た目")]
+    [Tooltip("空欄ならメニュー用のマキナスを自動使用。別のフォントを指定するとそちらを優先します。")]
     [SerializeField] private Font captionFont;
+    [Tooltip("画像が収まる範囲の横幅（画面に対する割合）。縦横比は変わりません。") ]
     [SerializeField, Range(0.5f, 0.95f)] private float imageWidth = 0.84f;
+    [Tooltip("画像が収まる範囲の高さ（画面に対する割合）。縦横比は変わりません。") ]
     [SerializeField, Range(0.4f, 0.85f)] private float imageHeight = 0.67f;
     public bool AllowSoloDebug => allowSoloDebug;
     public int Page { get; private set; }
@@ -23,6 +26,7 @@ public sealed class CoopIntroTutorial : MonoBehaviour
     private RawImage picture;
     private Text footer, counter;
     private AspectRatioFitter aspect;
+    private RectTransform imageArea;
     private bool ownsPause;
     private float previousTimeScale, inputAfter;
     private Texture shown;
@@ -61,6 +65,18 @@ public sealed class CoopIntroTutorial : MonoBehaviour
             session.RetryIntroReady(Confirmed);
         }
         Draw();
+    }
+    // ImageAreaの大きさだけを調整し、画像自体はFitInParentで縦横比を維持する。
+    // 実行中のInspector変更にも対応。Time.timeScaleが0でも動作する。
+    private void LateUpdate()
+    {
+        if (imageArea == null) return;
+        float width = Mathf.Clamp(imageWidth, 0.5f, 0.95f);
+        float height = Mathf.Clamp(imageHeight, 0.4f, 0.85f);
+        var min = new Vector2((1f - width) * 0.5f, 0.52f - height * 0.5f);
+        var max = new Vector2((1f + width) * 0.5f, 0.52f + height * 0.5f);
+        if (imageArea.anchorMin != min) imageArea.anchorMin = min;
+        if (imageArea.anchorMax != max) imageArea.anchorMax = max;
     }
     public void RefreshPause()
     {
@@ -124,6 +140,8 @@ public sealed class CoopIntroTutorial : MonoBehaviour
     }
     private void BuildUI()
     {
+        if (captionFont == null)
+            captionFont = Resources.Load<Font>("CoreCarryMenu/Fonts/Makinas-4-Flat");
         if (captionFont == null) captionFont = Font.CreateDynamicFontFromOSFont(
             new[] { "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Arial" }, 26);
         var go = new GameObject("IntroTutorialCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
@@ -137,7 +155,7 @@ public sealed class CoopIntroTutorial : MonoBehaviour
         // No GraphicRaycaster: the overlay never captures UI selection/navigation inputs.
         background.raycastTarget = false;
         var frame = new GameObject("ImageArea", typeof(RectTransform));
-        Rect(frame, go.transform, new Vector2((1f-imageWidth)*0.5f,0.52f-imageHeight*0.5f),
+        imageArea = Rect(frame, go.transform, new Vector2((1f-imageWidth)*0.5f,0.52f-imageHeight*0.5f),
             new Vector2((1f+imageWidth)*0.5f,0.52f+imageHeight*0.5f));
         var image = new GameObject("TutorialImage", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter));
         Rect(image, frame.transform, Vector2.zero, Vector2.one);

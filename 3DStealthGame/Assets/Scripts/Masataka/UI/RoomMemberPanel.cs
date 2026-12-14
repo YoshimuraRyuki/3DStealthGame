@@ -8,6 +8,8 @@ using System.Collections.Generic;
 /// </summary>
 public class RoomMemberPanel : MonoBehaviour
 {
+	public event System.Action MembersChanged;
+	public IReadOnlyDictionary<string, (string name, bool isReady)> Members => _members;
 	#region インスペクター設定
 
 	[Header("メンバー表示")]
@@ -66,6 +68,7 @@ public class RoomMemberPanel : MonoBehaviour
 	private void RefreshUI()
 	{
 		ClearRows();
+		MembersChanged?.Invoke();
 
 		if (memberListParent == null || memberRowPrefab == null) return;
 

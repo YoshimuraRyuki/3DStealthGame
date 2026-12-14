@@ -9,6 +9,8 @@ using UnityEngine.Networking;
 /// <summary>コア搬送結果とチームのクリアタイムランキング。</summary>
 public class ResultManager : MonoBehaviour
 {
+    public event Action<RankingItem[]> RankingChanged;
+    public event Action<string> RankingStatusChanged;
     public Text playerNameText, clearTimeText, missionCountText, gradeText;
     public Text rank1Text, rank2Text, rank3Text;
     [Header("通信クライアントがない場合の接続先")]
@@ -133,11 +135,13 @@ public class ResultManager : MonoBehaviour
     private Text[] RankingTexts() { return new[] {rank1Text, rank2Text, rank3Text}; }
     private void ShowRankingMessage(string message)
     {
+        RankingStatusChanged?.Invoke(message);
         foreach (Text text in RankingTexts()) if (text != null) text.text = message;
     }
     private void UpdateRankingUI(RankingItem[] records)
     {
         var ranking = SortRanking(records); var texts = RankingTexts();
+        RankingChanged?.Invoke(ranking);
         for (int i = 0; i < texts.Length; i++)
         {
             if (texts[i] == null) continue;
