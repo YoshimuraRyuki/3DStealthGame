@@ -134,8 +134,14 @@ public partial class WebSocketClient : MonoBehaviour
 	{
         // 先に新着パケットを処理する。補間後まで待つと、相手の移動が毎回1フレーム遅れる。
 #if !UNITY_WEBGL || UNITY_EDITOR
-        if (websocket != null && websocket.State == WebSocketState.Open) websocket.DispatchMessageQueue();
+        if (websocket != null && websocket.State == WebSocketState.Open)
+        {
+            long dispatchStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { websocket.DispatchMessageQueue(); }
+            finally { RecordDispatch(dispatchStarted); }
+        }
 #endif
+        UpdateNetworkPerformance();
         float remoteBlend = enableCoreCoop && isGameSceneLoaded
             ? 1f - Mathf.Exp(-60f * Time.deltaTime) : Mathf.Clamp01(Time.deltaTime * 25f);
 		// 相手プレイヤーを補間
@@ -212,9 +218,17 @@ public partial class WebSocketClient : MonoBehaviour
 	#region 受信入口
 
 	private void OnMessageReceived(byte[] bytes)
+    {
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        try { ProcessReceivedPacket(bytes); }
+        finally { RecordReceivedPacket(started, bytes != null ? bytes.Length : 0); }
+    }
+
+    private void ProcessReceivedPacket(byte[] bytes)
 	{
 		string json = Encoding.UTF8.GetString(bytes);
 		string type = GetMessageType(json);
+        RecordReceivedType(type);
 
 		if (!isGameSceneLoaded)
 		{
@@ -257,7 +271,7 @@ public partial class WebSocketClient : MonoBehaviour
 			return;
 		}
 
-		ProcessMessage(json);
+		ProcessMessage(json, type);
 	}
 
 
@@ -295,9 +309,9 @@ public partial class WebSocketClient : MonoBehaviour
 	}
 
 
-	private void ProcessMessage(string json)
+	private void ProcessMessage(string json, string knownType = null)
 	{
-		string type = GetMessageType(json);
+		string type = knownType ?? GetMessageType(json);
         if (type.StartsWith("coop_")) { ReceiveCoop(type, json); return; }
 
 		switch (type)

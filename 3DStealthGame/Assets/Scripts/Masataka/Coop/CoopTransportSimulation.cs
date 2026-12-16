@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>Single owner of horizontal player/core movement. Vertical gravity stays with PhysX.</summary>
 [DisallowMultipleComponent, DefaultExecutionOrder(250)]
-public sealed class CoopTransportSimulation : MonoBehaviour, CoopTransportSolver.IWorld
+public sealed partial class CoopTransportSimulation : MonoBehaviour, CoopTransportSolver.IWorld
 {
     [Min(0.1f)] public float inputTimeout = 0.5f;
     [Min(0.005f)] public float maxSubstepDistance = 0.04f;
@@ -30,7 +30,8 @@ public sealed class CoopTransportSimulation : MonoBehaviour, CoopTransportSolver
     private readonly Dictionary<int, Controlled> controlled = new Dictionary<int, Controlled>();
     private readonly Dictionary<string, Input> inputs = new Dictionary<string, Input>();
     private readonly List<Controlled> actors = new List<Controlled>(), cores = new List<Controlled>();
-    private float nextInputSend;
+    private readonly CoopInputSendClock inputSendClock = new CoopInputSendClock();
+    private Vector3 lastSentInputDirection;
     private int inputSequence, epoch = -1;
     private bool warnedProtocol;
     [SerializeField] private bool recordDiagnostics = true;
@@ -74,7 +75,7 @@ public sealed class CoopTransportSimulation : MonoBehaviour, CoopTransportSolver
         for (int i = 0; i < sample.walls.Length; i++) sample.walls[i] = new TraceWall { id = stepWalls[i].Id, points = (Vector3[])stepWalls[i].Corners.Clone() };
         if (trace.Count >= 240) trace.Dequeue(); trace.Enqueue(sample);
     }
-    private sealed class Input { internal Vector3 Direction; internal int Sequence; internal float At; }
+    private sealed class Input { internal Vector3 Direction; internal int Sequence; internal float At; internal double ReceivedRealtime; }
     private sealed class Controlled
     {
         internal GameObject Object;
@@ -102,12 +103,16 @@ public sealed class CoopTransportSimulation : MonoBehaviour, CoopTransportSolver
         if (network == null) return;
         RefreshActors();
         if (session.IsHost) return;
-        if (Time.unscaledTime < nextInputSend || !session.Ready) return;
-        nextInputSend = Time.unscaledTime + 0.02f;
+        if (!session.Ready) return;
         var local = network.myPlayer != null ? network.myPlayer.GetComponent<PlayerController>() : null;
         Vector3 direction = local != null && local.TransportCanMove && !session.IntroPaused ? local.TransportInput : Vector3.zero;
+        bool changed = (direction - lastSentInputDirection).sqrMagnitude > 0.00000001f;
+        if (!inputSendClock.ShouldSend(Time.unscaledTime, changed)) return;
+        lastSentInputDirection = direction;
+        int sentSequence = ++inputSequence;
+        network.RecordTransportInputSent(sentSequence, session.ResetRevision);
         network.SendCoop(new CoopRequest { session_id = network.CoopSessionId, op = "transport_move",
-            direction = direction, transport_sequence = ++inputSequence, transport_epoch = session.ResetRevision });
+            direction = direction, transport_sequence = sentSequence, transport_epoch = session.ResetRevision });
     }
     internal void ReceiveInput(CoopRequest request)
     {
@@ -119,7 +124,7 @@ public sealed class CoopTransportSimulation : MonoBehaviour, CoopTransportSolver
         if (inputs.TryGetValue(request.sender_id, out old) && request.transport_sequence <= old.Sequence) return;
         Vector3 direction = request.direction; direction.y = 0f;
         if (direction.sqrMagnitude > 1f) direction = direction.normalized;
-        inputs[request.sender_id] = new Input { Direction = direction, Sequence = request.transport_sequence, At = Time.unscaledTime };
+        inputs[request.sender_id] = new Input { Direction = direction, Sequence = request.transport_sequence, At = Time.unscaledTime, ReceivedRealtime = InputClock };
     }
     private void FixedUpdate()
     {
@@ -193,6 +198,7 @@ public sealed class CoopTransportSimulation : MonoBehaviour, CoopTransportSolver
                 a.Body.rotation = Quaternion.Slerp(a.Body.rotation, Quaternion.LookRotation(a.Velocity, Vector3.up), 1f - Mathf.Exp(-18f * dt));
             a.Player.PresentTransport(a.Velocity);
             network.NotifyTransportMovement(a.Object, a.Velocity);
+            RecordHostInputApplied(a); // 計測のみ。移動結果は変更しない。
         }
         for (int i = 0; i < cores.Count; i++)
         { cores[i].Body.position = result.Cores[i].Position; cores[i].Object.transform.position = cores[i].Body.position; }
@@ -226,6 +232,7 @@ public sealed class CoopTransportSimulation : MonoBehaviour, CoopTransportSolver
     }
     internal void ResetSimulation()
     {
+        inputSendClock.Reset(); appliedInputs.Clear();
         epoch = session != null ? session.ResetRevision : -1; route.Reset(); guide.Reset(); inputs.Clear(); straightResetRecovery = false; releasedWrapTargets.Clear();
         foreach (var c in controlled.Values) c.Velocity = Vector3.zero;
         if (path != null) path.CommitTransport(null);
@@ -460,6 +467,7 @@ public sealed class CoopTransportSimulation : MonoBehaviour, CoopTransportSolver
             var a = actors[i]; Input input; int ack = inputs.TryGetValue(a.Id, out input) ? input.Sequence : 0;
             result[i] = new CoopTransportPlayerState { id = a.Id, position = a.Body.position, rotation = a.Body.rotation,
                 velocity = a.Velocity, input_ack = ack };
+            AddInputTiming(result[i], a.Id);
         }
         return result;
     }
@@ -499,6 +507,7 @@ public sealed class CoopTransportSimulation : MonoBehaviour, CoopTransportSolver
     private static bool Finite(Vector3 p) => !(float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z) || float.IsInfinity(p.x) || float.IsInfinity(p.y) || float.IsInfinity(p.z));
     private void ReleaseControl()
     {
+        inputSendClock.Reset(); appliedInputs.Clear();
         foreach (var c in controlled.Values) Restore(c);
         bool wasControlled = controlled.Count > 0;
         controlled.Clear(); actors.Clear(); cores.Clear(); route.Reset(); guide.Reset(); inputs.Clear(); straightResetRecovery = false; releasedWrapTargets.Clear();
