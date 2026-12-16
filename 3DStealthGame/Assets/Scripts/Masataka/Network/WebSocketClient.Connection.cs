@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using NativeWebSocket;
 using System.Text;
 using UnityEngine.SceneManagement;
@@ -19,7 +19,9 @@ public partial class WebSocketClient
 	private async Task SendTextIfConnectedAsync(string json)
 	{
 		if (!IsSocketOpen) return;
-		await websocket.SendText(json);
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        try { await websocket.SendText(json); }
+        finally { RecordSendDuration(started); }
 	}
 
 	private async Task CloseSocketAsync()

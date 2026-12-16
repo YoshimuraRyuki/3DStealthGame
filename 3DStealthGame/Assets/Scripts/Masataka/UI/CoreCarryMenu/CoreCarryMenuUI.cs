@@ -49,6 +49,7 @@ public sealed class CoreCarryMenuUI : MonoBehaviour
     [SerializeField, HideInInspector] private Button[] tabs;
     [SerializeField, HideInInspector] private Text readyLabel;
     private Button[] keys;
+    private CoreCarryKeyboardNavigationSnapshot keyboardNavigation;
     private int currentMode, revision;
     private bool sendingReady, sentReady, leaving, debugActive;
     private float connectDeadline, readyDeadline;
@@ -117,6 +118,10 @@ public sealed class CoreCarryMenuUI : MonoBehaviour
             if (network != null) network.MenuConnectionChanged += RefreshReady;
             if (!authored) { BuildTitle(); BuildName(); BuildReady(); }
             else BindAuthoredTitle();
+            // KeyboardGenerator.Startで破棄される前に、シーン上の個別Navigationを記録。
+            if (authored)
+                keyboardNavigation = CoreCarryKeyboardNavigationSnapshot.Capture(
+                    keyboardGrid, tabs, modifierButton, doneButton);
             ShowTitle();
         }
     }
@@ -336,6 +341,7 @@ public sealed class CoreCarryMenuUI : MonoBehaviour
             key.onClick.AddListener(PlayClick);
         }
         // 配列は「あいうえお、かきくけこ…」。縦5行に配置し、空欄キーを飛ばす。
+        if (keyboardNavigation == null)
         for (int i = 0; i < keys.Length; i++)
         {
             if (keys[i] == null || !keys[i].interactable) continue;
@@ -352,10 +358,12 @@ public sealed class CoreCarryMenuUI : MonoBehaviour
         for (int i = 0; i < tabs.Length; i++)
         {
             var image = tabs[i].GetComponent<Image>(); if (image != null) image.color = i == currentMode ? new Color(.14f, .25f, .34f, .9f) : ink;
+            if (keyboardNavigation != null) continue;
             var n = tabs[i].navigation; n.mode = Navigation.Mode.Explicit; n.selectOnDown = first;
             n.selectOnLeft = tabs[Mathf.Max(0, i - 1)]; n.selectOnRight = tabs[Mathf.Min(2, i + 1)]; tabs[i].navigation = n;
         }
-        SetVertical(modifierButton, first, doneButton); SetVertical(doneButton, first, modifierButton);
+        if (keyboardNavigation != null) keyboardNavigation.Apply(keys);
+        else { SetVertical(modifierButton, first, doneButton); SetVertical(doneButton, first, modifierButton); }
     }
     private Button FindKey(int column, int row, int dx, int dy)
     {

@@ -10,9 +10,12 @@ internal sealed class CoopThreadSnapshotInbox
     private int lastOffered = -1, lastTaken = -1;
     internal int LatestEpoch { get; private set; }
     internal static int Epoch(CoopState state) => state.fall_reset != null ? state.fall_reset.revision : 0;
-    internal bool Offer(CoopState state)
+    internal bool Offer(CoopState state) => OfferInternal(state, false);
+    // Receive側でValidationErrorを通した同じオブジェクトだけに使用する。
+    internal bool OfferValidated(CoopState state) => OfferInternal(state, true);
+    private bool OfferInternal(CoopState state, bool alreadyValidated)
     {
-        if (!Valid(state) || state.sequence <= lastOffered || Epoch(state) < LatestEpoch) return false;
+        if ((!alreadyValidated && !Valid(state)) || state.sequence <= lastOffered || Epoch(state) < LatestEpoch) return false;
         lastOffered = state.sequence;
         if (Epoch(state) > LatestEpoch) { important.Clear(); latest = null; LatestEpoch = Epoch(state); }
         latest = state;

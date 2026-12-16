@@ -86,6 +86,12 @@ public sealed partial class CoopGameSession
     }
     private void ApplyThreadSnapshot(CoopState state)
     {
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        try { ApplyThreadSnapshotCore(state); if (network != null) network.RecordCoopInputPresentation(state); }
+        finally { if (network != null) network.RecordSnapshotApplication(started); }
+    }
+    private void ApplyThreadSnapshotCore(CoopState state)
+    {
         if (state.delivery_protocol == 1 && !float.IsNaN(state.elapsed) && !float.IsInfinity(state.elapsed) &&
             state.elapsed >= 0f && state.total_cores >= 0 && state.delivered_cores >= 0 && state.delivered_cores <= state.total_cores)
         {

@@ -118,13 +118,29 @@ public class PlayerController : MonoBehaviour
         return animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null;
     }
 
-    private static bool HasAnimationParameter(Animator animator, string name, AnimatorControllerParameterType type)
+    #region アニメーション情報の再利用（移動・入力の計算は変更しない）
+
+    // CORE_CARRY_ANIMATOR_PARAMETER_CACHE_V1
+    private Animator parameterCacheAnimator;
+    private RuntimeAnimatorController parameterCacheController;
+    private AnimatorControllerParameter[] parameterCache;
+
+    private bool HasAnimationParameter(Animator animator, string name, AnimatorControllerParameterType type)
     {
         if (animator == null) return false;
-        foreach (AnimatorControllerParameter parameter in animator.parameters)
+        RuntimeAnimatorController controller = animator.runtimeAnimatorController;
+        if (parameterCache == null || parameterCacheAnimator != animator || parameterCacheController != controller)
+        {
+            parameterCache = animator.parameters;
+            parameterCacheAnimator = animator;
+            parameterCacheController = controller;
+        }
+        foreach (AnimatorControllerParameter parameter in parameterCache)
             if (parameter.name == name && parameter.type == type) return true;
         return false;
     }
+
+    #endregion
 
     private void SetAnimationBool(string name, bool value)
     {

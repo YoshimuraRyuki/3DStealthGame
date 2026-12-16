@@ -1,0 +1,18 @@
+{
+    "entries": [
+        {
+            "key": "native",
+            "target": "C:\\Users\\ydauser01\\Documents\\Git\\3DStealthGame\\3DStealthGame\\Packages\\com.endel.nativewebsocket\\WebSocket/WebSocket.cs",
+            "backup": "C:\\Users\\ydauser01\\Documents\\Git\\3DStealthGame\\3DStealthGame\\CoreCarryBackups\\AllocationPatch\\20261216_131927_797\\native.cs.original",
+            "beforeHash": "0929e4aad1eaebda7b3d253ef45b9a914c680adff3d1a52fc94bf7e3cafb4bc2",
+            "afterHash": "07c1a8e794f011b2e01b6a3ee67bf309ba0addc83ba348d15daa4de955b33fcc"
+        },
+        {
+            "key": "player",
+            "target": "C:\\Users\\ydauser01\\Documents\\Git\\3DStealthGame\\3DStealthGame\\Assets/Scripts/Masataka/Player/PlayerController.cs",
+            "backup": "C:\\Users\\ydauser01\\Documents\\Git\\3DStealthGame\\3DStealthGame\\CoreCarryBackups\\AllocationPatch\\20261216_131927_797\\player.cs.original",
+            "beforeHash": "f8ad38fc6ddc9ec0fd9f0909e6cac66b1c95d34cb909bf45ebd7b8beac828c58",
+            "afterHash": "42e4cc6eb031cea0d82dc9d319ce7cbbd7fb49276406d78e57393478a62b686b"
+        }
+    ]
+}

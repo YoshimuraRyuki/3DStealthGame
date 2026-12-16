@@ -289,7 +289,8 @@ public sealed partial class CoopGameSession : MonoBehaviour
         { WarnThreadValidation(validationError, state.sequence); return; }
         if (UnifiedTransportActive && (state.transport_protocol != 1 || !CoopTransportSimulation.ValidPlayers(state.transport_players)))
         { Transport.WarnMissingProtocol(); return; }
-        if (!threadInbox.Offer(state)) return;
+        if (!threadInbox.OfferValidated(state)) return;
+        network.RecordCoopInputReceipt(state);
         appliedSequence = state.sequence; lastSnapshot = Time.unscaledTime; Ready = true;
         ApplyIntroState(state.intro_protocol, state.intro);
         UsesThreadSnapshotPlayback = true;

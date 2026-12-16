@@ -22,6 +22,7 @@ public enum AttackElement { Fire = 0, Water = 1 }
 {
     public string type = "coop_state", session_id;
     public int sequence;
+    [NonSerialized] public double local_received_at; // 計測専用。通信には含めない。
     public bool cleared;
     public int delivery_protocol, delivered_cores, total_cores;
     public float elapsed;
@@ -128,4 +129,6 @@ public enum AttackElement { Fire = 0, Water = 1 }
     public Vector3 position, velocity;
     public Quaternion rotation;
     public int input_ack;
+    public int input_diag_protocol, applied_input_ack;
+    public float input_host_wait_ms, input_publish_wait_ms;
 }
