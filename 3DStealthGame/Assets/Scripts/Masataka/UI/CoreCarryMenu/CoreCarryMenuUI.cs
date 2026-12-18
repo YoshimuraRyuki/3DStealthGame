@@ -402,6 +402,21 @@ public sealed class CoreCarryMenuUI : MonoBehaviour
     }
     private IEnumerator JoinFixedRoom(int generation)
     {
+        // CORE_CARRY_LAN_AUTO_MENU_V1
+        Task<bool> preparation = network.PrepareLanConnectionAsync();
+        while (!preparation.IsCompleted)
+        {
+            if (generation != revision) yield break;
+            yield return null;
+        }
+        if (generation != revision) yield break;
+        if (preparation.IsCanceled || preparation.IsFaulted || !preparation.Result)
+        {
+            if (preparation.IsFaulted) Debug.LogWarning("[LanAuto] " + preparation.Exception);
+            joining = null;
+            ConnectionFailed(string.IsNullOrEmpty(network.LanConnectionError) ? "サーバーを確認できませんでした" : network.LanConnectionError);
+            yield break;
+        }
         // 一覧の表示はしない。固定ID、またはID順の先頭を両端末で共有する。
         // 満員でも次のルームへ流さない。
         roomRequest = UnityWebRequest.Get(network.GetHttpBaseUrl().TrimEnd('/') + "/rooms");
@@ -519,12 +534,19 @@ public sealed class CoreCarryMenuUI : MonoBehaviour
         if (readyDeadline > 0f && Time.unscaledTime > readyDeadline)
             ConnectionFailed("準備完了を確認できませんでした。再接続してください");
     }
-    private void ToggleDebugRooms()
+    private async void ToggleDebugRooms()
     {
         if (legacyRooms == null || network == null) return;
         if (joining != null || leaving || sendingReady) return;
         if (!debugActive && string.IsNullOrEmpty(network.GetPlayerName()))
             network.SetPlayerName(string.IsNullOrWhiteSpace(nameField.text) ? "Debug" : nameField.text.Trim());
+        if (!debugActive && !network.MenuLobbyJoined)
+        {
+            int generation = ++revision;
+            bool prepared = await network.PrepareLanConnectionAsync();
+            if (this == null || generation != revision) return;
+            if (!prepared) { Debug.LogWarning("[LanAuto] " + network.LanConnectionError); return; }
+        }
         debugActive = !debugActive; canvas.enabled = !debugActive;
         content.gameObject.SetActive(!debugActive);
         canvas.GetComponent<GraphicRaycaster>().enabled = !debugActive;

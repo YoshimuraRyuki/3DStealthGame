@@ -62,6 +62,7 @@
   <ItemGroup>
     <Compile Include="Assets\Scripts\Masataka\Network\NetworkMessages.cs" />
     <Compile Include="Assets\Scripts\Masataka\Core\CoreCarryDebugInput.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.LanDiscovery.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerStaggerAnimation.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\LogManager.cs" />
     <Compile Include="Assets\Scripts\Ryuki\RespawnPoint.cs" />
@@ -85,6 +86,7 @@
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadSnapshotInbox.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopGameSession.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\KnightSwordPrototype.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.LanTcp.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopGuestInputHistory.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopChain.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\IDamageable.cs" />
@@ -111,10 +113,12 @@
     <Compile Include="Assets\Scripts\Masataka\Player\EnemyHealthBar.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadPushMath.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.ThreadSync.cs" />
+    <Compile Include="Assets\Scripts\Masataka\LanTcp\CoreCarryLanTcpNoDelay.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\PlayerController.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadPathSolver.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\ItemManager.cs" />
     <Compile Include="Assets\Scripts\Ryuki\ExtraGravity.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.ReceiveTiming.cs" />
     <Compile Include="Assets\CloudFloor\CloudFloorV61Builder.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\StaminaItemManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\NameTag.cs" />
@@ -153,12 +157,14 @@
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Sending.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.Performance.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoreCarryInputSendChecks.cs" />
+    <Compile Include="Assets\Scripts\Masataka\Network\CoreCarryLanDiscovery.cs" />
     <Compile Include="Assets\Scripts\Masataka\UI\MissionManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.EnemySync.cs" />
     <Compile Include="Assets\Scripts\Ryuki\PowerItem.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopTransportSimulation.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\PlayMetrics.cs" />
     <Compile Include="Assets\Scripts\Masataka\Player\EnergyProjectile.cs" />
+    <Compile Include="Assets\Scripts\Masataka\LanTcp\CoreCarryLanTcpBootstrap.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\SoundManager.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoreDeliveryProgress.cs" />
     <Compile Include="Assets\Scripts\Masataka\Network\WebSocketClient.NativeCore.cs" />

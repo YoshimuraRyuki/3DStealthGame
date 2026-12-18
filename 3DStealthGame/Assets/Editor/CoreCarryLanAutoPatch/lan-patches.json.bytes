@@ -1,0 +1,48 @@
+{
+  "files": [
+    {
+      "target": "Assets/Scripts/Masataka/Network/WebSocketClient.Connection.cs",
+      "marker": "CORE_CARRY_LAN_AUTO_CONNECTION_V1",
+      "rules": [
+        {
+          "before": "\t\t\tcase ServerMode.LocalNetwork:\n\t\t\t\treturn (\"ws://\" + localNetworkIp + \":8080\") + $\"/ws?room_id={System.Uri.EscapeDataString(roomId)}&name={System.Uri.EscapeDataString(playerName ?? \"\")}\";",
+          "after": "\t\t\tcase ServerMode.LocalNetwork:\n                // CORE_CARRY_LAN_AUTO_CONNECTION_V1\n                return GetLanWebSocketUrl(roomId);"
+        },
+        {
+          "before": "\t\t\tcase ServerMode.LocalNetwork:\n\t\t\t\treturn \"http://\" + localNetworkIp + \":8080\";",
+          "after": "\t\t\tcase ServerMode.LocalNetwork:\n                return GetLanHttpBaseUrl();"
+        },
+        {
+          "before": "\t\tif (this == null || version != menuConnectVersion) return;\n\t\tmyId = null;",
+          "after": "\t\tif (this == null || version != menuConnectVersion) return;\n        if (!await PrepareLanConnectionAsync())\n        {\n            if (this != null && version == menuConnectVersion)\n                SetMenuConnectionState(MenuConnectionState.Failed, string.IsNullOrEmpty(LanConnectionError) ? \"サーバーを確認できませんでした\" : LanConnectionError);\n            return;\n        }\n        if (this == null || version != menuConnectVersion) return;\n\t\tmyId = null;"
+        },
+        {
+          "before": "\tpublic async void OnQuitButtonClicked()\n\t{\n\t\t++menuConnectVersion;",
+          "after": "\tpublic async void OnQuitButtonClicked()\n\t{\n        CancelLanDiscovery();\n\t\t++menuConnectVersion;"
+        },
+        {
+          "before": "\tpublic async Task DisconnectAndReset()\n\t{\n\t\t++menuConnectVersion;",
+          "after": "\tpublic async Task DisconnectAndReset()\n\t{\n        CancelLanDiscovery();\n\t\t++menuConnectVersion;"
+        }
+      ]
+    },
+    {
+      "target": "Assets/Scripts/Masataka/UI/CoreCarryMenu/CoreCarryMenuUI.cs",
+      "marker": "CORE_CARRY_LAN_AUTO_MENU_V1",
+      "rules": [
+        {
+          "before": "    private IEnumerator JoinFixedRoom(int generation)\n    {\n",
+          "after": "    private IEnumerator JoinFixedRoom(int generation)\n    {\n        // CORE_CARRY_LAN_AUTO_MENU_V1\n        Task<bool> preparation = network.PrepareLanConnectionAsync();\n        while (!preparation.IsCompleted)\n        {\n            if (generation != revision) yield break;\n            yield return null;\n        }\n        if (generation != revision) yield break;\n        if (preparation.IsCanceled || preparation.IsFaulted || !preparation.Result)\n        {\n            if (preparation.IsFaulted) Debug.LogWarning(\"[LanAuto] \" + preparation.Exception);\n            joining = null;\n            ConnectionFailed(string.IsNullOrEmpty(network.LanConnectionError) ? \"サーバーを確認できませんでした\" : network.LanConnectionError);\n            yield break;\n        }\n"
+        },
+        {
+          "before": "    private void ToggleDebugRooms()\n",
+          "after": "    private async void ToggleDebugRooms()\n"
+        },
+        {
+          "before": "        debugActive = !debugActive; canvas.enabled = !debugActive;\n",
+          "after": "        if (!debugActive && !network.MenuLobbyJoined)\n        {\n            int generation = ++revision;\n            bool prepared = await network.PrepareLanConnectionAsync();\n            if (this == null || generation != revision) return;\n            if (!prepared) { Debug.LogWarning(\"[LanAuto] \" + network.LanConnectionError); return; }\n        }\n        debugActive = !debugActive; canvas.enabled = !debugActive;\n"
+        }
+      ]
+    }
+  ]
+}
