@@ -6473,7 +6473,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c1db0294bd6461847a114878ce64acf4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  fileName: map
+  fileName: map_easy
 --- !u!1 &1498070026
 GameObject:
   m_ObjectHideFlags: 0
