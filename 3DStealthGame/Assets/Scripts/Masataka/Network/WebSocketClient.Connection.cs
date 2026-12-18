@@ -79,7 +79,8 @@ public partial class WebSocketClient
 			case ServerMode.FlyIO:
 				return $"wss://stealth-game-server.fly.dev/ws?room_id={roomId}&name={playerName}";
 			case ServerMode.LocalNetwork:
-				return ("ws://" + localNetworkIp + ":8080") + $"/ws?room_id={System.Uri.EscapeDataString(roomId)}&name={System.Uri.EscapeDataString(playerName ?? "")}";
+                // CORE_CARRY_LAN_AUTO_CONNECTION_V1
+                return GetLanWebSocketUrl(roomId);
 			case ServerMode.VPS:
 				return $"ws://{vpsIp}:8080/ws?room_id={roomId}&name={playerName}";
 			default:
@@ -107,7 +108,7 @@ public partial class WebSocketClient
 				return "https://stealth-game-server.fly.dev";
 
 			case ServerMode.LocalNetwork:
-				return "http://" + localNetworkIp + ":8080";
+                return GetLanHttpBaseUrl();
 
 			case ServerMode.VPS:
 				return $"http://{vpsIp}:8080";
@@ -124,6 +125,13 @@ public partial class WebSocketClient
 		await CloseSocketAsync();
 
 		if (this == null || version != menuConnectVersion) return;
+        if (!await PrepareLanConnectionAsync())
+        {
+            if (this != null && version == menuConnectVersion)
+                SetMenuConnectionState(MenuConnectionState.Failed, string.IsNullOrEmpty(LanConnectionError) ? "サーバーを確認できませんでした" : LanConnectionError);
+            return;
+        }
+        if (this == null || version != menuConnectVersion) return;
 		myId = null;
 		SetMenuConnectionState(MenuConnectionState.Connecting, "接続しています…");
 
@@ -162,6 +170,7 @@ public partial class WebSocketClient
 
 	public async void OnQuitButtonClicked()
 	{
+        CancelLanDiscovery();
 		++menuConnectVersion;
 		await CloseSocketAsync();
 		SetMenuConnectionState(MenuConnectionState.Disconnected, "");
@@ -177,6 +186,7 @@ public partial class WebSocketClient
 
 	public async Task DisconnectAndReset()
 	{
+        CancelLanDiscovery();
 		++menuConnectVersion;
 		await CloseSocketAsync();
 		SetMenuConnectionState(MenuConnectionState.Disconnected, "");

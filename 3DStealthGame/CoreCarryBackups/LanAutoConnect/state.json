@@ -1,0 +1,16 @@
+{
+    "files": [
+        {
+            "target": "C:\\Users\\ydauser01\\Documents\\Git\\3DStealthGame\\3DStealthGame\\Assets/Scripts/Masataka/Network/WebSocketClient.Connection.cs",
+            "backup": "C:\\Users\\ydauser01\\Documents\\Git\\3DStealthGame\\3DStealthGame\\CoreCarryBackups\\LanAutoConnect\\20261217_130521_810\\WebSocketClient.Connection.cs.original",
+            "beforeHash": "938f2f0e67382cf93df574daaa93108e3c413d95d99dc6349983b64fb4dc1ec7",
+            "afterHash": "5c3719bac2563049048592f38722f1df9acbcdd500cac545bb0a6558de9a1153"
+        },
+        {
+            "target": "C:\\Users\\ydauser01\\Documents\\Git\\3DStealthGame\\3DStealthGame\\Assets/Scripts/Masataka/UI/CoreCarryMenu/CoreCarryMenuUI.cs",
+            "backup": "C:\\Users\\ydauser01\\Documents\\Git\\3DStealthGame\\3DStealthGame\\CoreCarryBackups\\LanAutoConnect\\20261217_130521_810\\CoreCarryMenuUI.cs.original",
+            "beforeHash": "c048a5f60259b30e988948a6908afad58417b469a4093d1c59dec60b1a90463e",
+            "afterHash": "87befe85c62b755ba06e5ec0d326f52b3c8e448be11858640f646df1e580aa4c"
+        }
+    ]
+}
