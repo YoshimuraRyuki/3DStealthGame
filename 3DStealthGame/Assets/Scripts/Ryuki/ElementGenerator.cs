@@ -680,7 +680,7 @@ public class ElementGenerator : MonoBehaviour
                 switch (type)
                 {
                     case MapObjectType.Enemy: // “G
-                        GameObject normalEnemyObj = Instantiate(enemiesList[0], pos, Quaternion.identity);
+                        GameObject normalEnemyObj = Instantiate(enemiesList[0], pos + Vector3.up * 3f, Quaternion.identity);
                         GameObject view = Instantiate(enemyViewPrefab, map2DRect);
                         viewList.Add(view);
                         objEnemys = GameObject.FindGameObjectsWithTag("Enemy");

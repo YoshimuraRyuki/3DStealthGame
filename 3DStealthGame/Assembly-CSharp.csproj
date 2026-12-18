@@ -128,6 +128,7 @@
     <Compile Include="Assets\Scripts\Masataka\SwitchOutlinePresenter.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopThreadCorePusher.cs" />
     <Compile Include="Assets\Scripts\Masataka\Managers\StaminaManager.cs" />
+    <Compile Include="Assets\Scripts\Ryuki\EnemyVisionMesh.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopGameSession.ThreadSync.cs" />
     <Compile Include="Assets\Scripts\Masataka\ItemDropEffect.cs" />
     <Compile Include="Assets\Scripts\Masataka\Coop\CoopPlayerStateController.cs" />

@@ -5,7 +5,9 @@ using UnityEngine;
 public class CsvMapLoader : MonoBehaviour
 {
     [Header("CSVファイル")]
-    public string fileName = "map"; // Resources/map.csv
+    public string fileName = "map_easy"; // Resources/map.csv
+
+    public static string selectedStageFileName = "";
 
     // 読み込んだマップを保存する二次元配列
     private string[,] map;
@@ -16,12 +18,15 @@ public class CsvMapLoader : MonoBehaviour
     /// <returns></returns>
     public string[,] Generate()
     {
+        // タイトルで指定されていればそちらを優先、なければインスペクターのファイルネームを使う
+        string targetFile = string.IsNullOrEmpty(selectedStageFileName) ? fileName : selectedStageFileName;
+
         // CSVファイルを読み込む
-        TextAsset csvFile = Resources.Load<TextAsset>(fileName);
+        TextAsset csvFile = Resources.Load<TextAsset>(targetFile);
 
         if (csvFile == null)
         {
-            Debug.LogError("CSVファイルが見つからない: " + fileName);
+            Debug.LogError("CSVファイルが見つからない: " + targetFile);
             return null;
         }
 

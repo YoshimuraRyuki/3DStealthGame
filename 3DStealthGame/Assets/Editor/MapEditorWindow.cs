@@ -28,10 +28,19 @@ public class MapEditorWindow : EditorWindow
 
     #region マップデータ
 
-    int rows = 70;                                      // 縦70マス
-    int cols = 70;                                      // 横70マス
-    string[,] mapData;                                  // マップデータを保持する2次元配列
-    string csvFilePath = "Assets/Resources/map.csv";    // CSVファイルの保存パス
+    public enum StageDifficulty
+    {
+        Easy,   // かんたん
+        Hard,   // 難しい
+    }
+
+    StageDifficulty currentStage = StageDifficulty.Easy;  // 現在編集中のステージ
+    readonly string[] stageLabels = { "かんたん (map_easy)", "難しい (map_hard)" };
+
+    int rows = 70;                                        // 縦70マス
+    int cols = 70;                                        // 横70マス
+    string[,] mapData;                                    // マップデータを保持する2次元配列
+    string csvFilePath = "Assets/Resources/map_easy.csv"; // CSVファイルの保存パス
     #endregion
 
     #region エディタUI関連
@@ -42,6 +51,11 @@ public class MapEditorWindow : EditorWindow
     float cellSize = 22f;                       // 正方形マスサイズ定義
     const float minCellSize = 6f;                       // 最小サイズ（全体表示用）
     const float maxCellSize = 36f;                      // 最大サイズ
+
+    // 円形ブラシの設定
+    int brushRadius = 1;
+    const int minBrushRadius = 1;
+    const int maxBrushRadius = 10;
 
     // スタイルのキャッシュ用
     private GUIStyle centerLabelStyleWhite;
@@ -58,6 +72,7 @@ public class MapEditorWindow : EditorWindow
 
     void OnEnable()
     {
+        UpdateCsvPath();
         // CSVファイルが存在する場合は自動で読み込む（なければ初期化）
         if (File.Exists(csvFilePath))
         {
@@ -66,6 +81,19 @@ public class MapEditorWindow : EditorWindow
         else
         {
             ResetMap();
+        }
+    }
+
+    void UpdateCsvPath()
+    {
+        switch (currentStage)
+        {
+            case StageDifficulty.Easy:
+                csvFilePath = "Assets/Resources/map_easy.csv";
+                break;
+            case StageDifficulty.Hard:
+                csvFilePath = "Assets/Resources/map_hard.csv";
+                break;
         }
     }
 
@@ -115,6 +143,22 @@ public class MapEditorWindow : EditorWindow
 
         // 設定エリア
         EditorGUILayout.BeginVertical("box");
+        EditorGUI.BeginChangeCheck();
+        int selectedIndex = GUILayout.Toolbar((int)currentStage, stageLabels, GUILayout.Height(28));
+        if (EditorGUI.EndChangeCheck())
+        {
+            // 未保存の編集を誤って消さないための確認ダイアログ
+            if (EditorUtility.DisplayDialog("ステージ切り替え", "編集中のステージを切り替えますか？\n（保存していない変更は失われます）", "はい", "いいえ"))
+            {
+                currentStage = (StageDifficulty)selectedIndex;
+                UpdateCsvPath();
+                LoadFromCSV(true); // ファイルがあれば読み込み、なければ白紙でリセット
+            }
+            EditorGUILayout.EndVertical(); // 先に閉じてから抜ける
+            GUIUtility.ExitGUI();          // レイアウト崩れを防ぐ
+        }
+
+        EditorGUILayout.Space(4);
         csvFilePath = EditorGUILayout.TextField("CSV保存パス", csvFilePath);
         EditorGUILayout.EndVertical();
 
@@ -172,6 +216,15 @@ public class MapEditorWindow : EditorWindow
         }
         EditorGUILayout.EndHorizontal();
 
+        // ブラシサイズ
+        EditorGUILayout.BeginHorizontal();
+        brushRadius = EditorGUILayout.IntSlider("ブラシサイズ（半径）", brushRadius, minBrushRadius, maxBrushRadius);
+        if (GUILayout.Button("1マス", GUILayout.Width(60)))
+        {
+            brushRadius = 1;
+        }
+        EditorGUILayout.EndHorizontal();
+
         EditorGUILayout.Space();
 
         // マップ編集グリッドエリア
@@ -183,6 +236,13 @@ public class MapEditorWindow : EditorWindow
         if (currentEvent.type == EventType.ScrollWheel && currentEvent.control)
         {
             cellSize = Mathf.Clamp(cellSize - currentEvent.delta.y * 1.0f, minCellSize, maxCellSize);
+            currentEvent.Use();
+            Repaint();
+        }
+        else if (currentEvent.type == EventType.ScrollWheel && currentEvent.shift)
+        {
+            int delta = currentEvent.delta.y < 0 ? 1 : -1;
+            brushRadius = Mathf.Clamp(brushRadius + delta, minBrushRadius, maxBrushRadius);
             currentEvent.Use();
             Repaint();
         }
@@ -217,7 +277,7 @@ public class MapEditorWindow : EditorWindow
         {
             if (hoverRow >= 0 && hoverRow < rows && hoverCol >= 0 && hoverCol < cols)
             {
-                SetCellData(hoverRow, hoverCol);
+                ApplyBrush(hoverRow, hoverCol);
             }
         }
 
@@ -269,7 +329,56 @@ public class MapEditorWindow : EditorWindow
             }
         }
 
+        // セルを描画し終わった「後」に円形カーソルを描画する
+        if (hoverRow >= 0 && hoverRow < rows && hoverCol >= 0 && hoverCol < cols)
+        {
+            Vector3 centerPos = new Vector3(
+                gridAreaRect.x + (hoverCol + 0.5f) * cellSize,
+                gridAreaRect.y + (hoverRow + 0.5f) * cellSize,
+                0
+            );
+            float visualRadius = (brushRadius - 0.5f) * cellSize;
+
+            Handles.color = new Color(0f, 1f, 1f, 0.9f); // 見やすいシアン色の枠線
+            Handles.DrawWireDisc(centerPos, Vector3.forward, visualRadius);
+
+            if (currentEvent.type == EventType.MouseMove || currentEvent.type == EventType.MouseDrag)
+            {
+                Repaint();
+            }
+        }
+
         EditorGUILayout.EndScrollView();
+    }
+
+    private void ApplyBrush(int centerRow, int centerCol)
+    {
+        if (brushRadius <= 1)
+        {
+            SetCellData(centerRow, centerCol);
+            return;
+        }
+
+        int rRange = brushRadius - 1;
+        float radiusSq = rRange * rRange;
+
+        for (int dr = -rRange; dr <= rRange; dr++)
+        {
+            for (int dc = -rRange; dc <= rRange; dc++)
+            {
+                // 円の内側にあるマスだけを対象にする
+                if (dr * dr + dc * dc <= radiusSq)
+                {
+                    int targetRow = centerRow + dr;
+                    int targetCol = centerCol + dc;
+
+                    if (targetRow >= 0 && targetRow < rows && targetCol >= 0 && targetCol < cols)
+                    {
+                        SetCellData(targetRow, targetCol);
+                    }
+                }
+            }
+        }
     }
 
     private void SetCellData(int r, int c)
